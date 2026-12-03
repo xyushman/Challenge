@@ -1,0 +1,33 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+
+# ---- App ----
+out/
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# ---- Local env ----
+.env
+.env.*
+
+# ---- Planning (working documents, not part of the submission) ----
+PLAN.md
+REQUIREMENTS.md
+EXECUTION_PLAN.md
