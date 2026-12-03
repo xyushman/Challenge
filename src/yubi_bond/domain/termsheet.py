@@ -27,6 +27,30 @@ class AmortizationEntry(BaseModel):
     factor: Decimal = Field(gt=0, le=1)
 
 
+def settlement_date(
+    trade_date: date,
+    lag: int,
+    cal: Calendar,
+    convention: BusinessDayConvention,
+) -> date:
+    """Roll ``trade_date`` forward by ``lag`` business days on ``cal``.
+
+    ``lag == 0`` means "spot": the trade date is rolled by the business-day
+    convention. For ``lag > 0`` each subsequent business day counts once. This
+    function is shared by ``TermSheet`` and the HTTP settlement endpoint so the
+    console and the pricing core cannot drift apart.
+    """
+    if lag == 0:
+        return cal.advance(trade_date, convention)
+    cursor = trade_date
+    remaining = lag
+    while remaining > 0:
+        cursor += timedelta(days=1)
+        if cal.is_business_day(cursor):
+            remaining -= 1
+    return cursor
+
+
 class TermSheet(BaseModel):
     """A fixed-income instrument."""
 
@@ -143,15 +167,7 @@ class TermSheet(BaseModel):
 
     def settlement_date(self, trade_date: date | None = None) -> date:
         base = trade_date or date.today()
-        if self.settlement_lag == 0:
-            return self.cal.advance(base, self.bdc)
-        cursor = base
-        remaining = self.settlement_lag
-        while remaining > 0:
-            cursor += timedelta(days=1)
-            if self.cal.is_business_day(cursor):
-                remaining -= 1
-        return cursor
+        return settlement_date(base, self.settlement_lag, self.cal, self.bdc)
 
     def to_payload(self) -> dict[str, Any]:
         return self.model_dump(mode="json")

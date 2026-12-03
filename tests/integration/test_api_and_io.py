@@ -167,6 +167,43 @@ def test_console_is_served(client: TestClient) -> None:
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "Yubi" in response.text
+    assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_settlement_and_curve_and_demo_instruments(client: TestClient) -> None:
+    settled = client.post(
+        "/api/settlement",
+        json={
+            "trade_date": "2026-12-04",
+            "calendar": "IN",
+            "settlement_lag": 1,
+            "business_day_convention": "modified_following",
+        },
+    )
+    assert settled.status_code == 200
+    assert settled.json()["settlement_date"] == "2026-12-07"
+
+    bad_bdc = client.post(
+        "/api/settlement",
+        json={"trade_date": "2026-12-04", "business_day_convention": "invalid_bdc"},
+    )
+    assert bad_bdc.status_code == 422
+    assert bad_bdc.json()["error"]["code"] == "CONVENTION_ERROR"
+
+    bootstrapped = client.post(
+        "/api/curve",
+        json={
+            "kind": "par",
+            "label": "Par Test",
+            "points": [{"tenor": 1.0, "rate": 0.06}, {"tenor": 2.0, "rate": 0.065}],
+        },
+    )
+    assert bootstrapped.status_code == 200
+    assert len(bootstrapped.json()["points"]) == 2
+
+    instruments = client.get("/api/demo/instruments")
+    assert instruments.status_code == 200
+    assert instruments.json()["count"] == 12
 
 
 # ---------------------------------------------------------------------------

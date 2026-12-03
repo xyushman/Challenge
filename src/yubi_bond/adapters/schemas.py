@@ -34,6 +34,7 @@ class PriceRequest(BaseModel):
 
     bond: TermSheet
     settlement: date | None = None
+    trade_date: date | None = None
     curve: CurveSchema | None = None
     yield_rate: float | None = Field(default=None, ge=-0.99, le=5.0)
     clean_price: float | None = Field(default=None, gt=0, le=1000)
@@ -46,6 +47,7 @@ class BatchRequest(BaseModel):
 
     bonds: list[TermSheet] = Field(min_length=1, max_length=5000)
     settlement: date | None = None
+    trade_date: date | None = None
     curve: CurveSchema | None = None
 
 
@@ -65,3 +67,12 @@ class DemandRequest(BaseModel):
     elasticity: float = Field(gt=0, le=20)
     model: Literal["constant", "linear"] = "constant"
     price: float | None = Field(default=None, gt=0)
+
+
+class SettlementRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trade_date: date
+    calendar: str = "IN"
+    settlement_lag: int = Field(default=1, ge=0, le=10)
+    business_day_convention: str = "modified_following"

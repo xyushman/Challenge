@@ -6,33 +6,38 @@ import time
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..app.service import curve_from_payload, service
 from ..config import default_curve, settings
-from ..domain.calendar import available_calendars
+from ..domain.calendar import available_calendars, get_calendar
 from ..domain.curve import YieldCurve
 from ..domain.daycount import SUPPORTED_CONVENTIONS
 from ..domain.elasticity import DemandCurve, price_impact
 from ..domain.errors import YubiBondError
 from ..domain.termsheet import TermSheet
+from ..domain.termsheet import settlement_date as resolve_settlement
 from ..domain.types import BusinessDayConvention, Frequency
 from .io_csv import load_bonds, load_curve
 from .schemas import (
     BatchRequest,
+    CurveSchema,
     DemandRequest,
     PriceRequest,
     ScenarioRequest,
+    SettlementRequest,
 )
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 _STARTED_AT = time.time()
+_COUNTER_LOCK = Lock()
 _COUNTER = {"priced": 0}
 
 app = FastAPI(
@@ -46,6 +51,15 @@ app = FastAPI(
 
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next: Any) -> Response:
+    response: Response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +93,34 @@ def _resolve_curve(payload: Any) -> YieldCurve:
     return curve_from_payload([p.model_dump() for p in payload.points], payload.kind, payload.label)
 
 
-def _settlement(explicit: date | None, termsheet: TermSheet) -> date:
-    return explicit or termsheet.settlement_date()
+def _settlement(
+    explicit: date | None, termsheet: TermSheet, trade_date: date | None = None
+) -> date:
+    if explicit is not None:
+        return explicit
+    if trade_date is not None:
+        return resolve_settlement(
+            trade_date, termsheet.settlement_lag, termsheet.cal, termsheet.bdc
+        )
+    return termsheet.settlement_date()
+
+
+def _book_settlement(request: BatchRequest) -> date:
+    if request.settlement is not None:
+        return request.settlement
+    if request.trade_date is not None and request.bonds:
+        return resolve_settlement(
+            request.trade_date,
+            request.bonds[0].settlement_lag,
+            request.bonds[0].cal,
+            request.bonds[0].bdc,
+        )
+    return date.today()
+
+
+def _record_priced(count: int) -> None:
+    with _COUNTER_LOCK:
+        _COUNTER["priced"] += count
 
 
 @lru_cache(maxsize=4)
@@ -94,13 +134,40 @@ def _sample_book() -> tuple[list[TermSheet], YieldCurve]:
 # ---------------------------------------------------------------------------
 # Meta
 # ---------------------------------------------------------------------------
+@app.post("/api/settlement", response_model=None)
+def settlement(request: SettlementRequest) -> dict[str, object] | Response:
+    cal = get_calendar(request.calendar)
+    try:
+        bdc = BusinessDayConvention(request.business_day_convention)
+    except ValueError:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "CONVENTION_ERROR",
+                    "message": f"unknown business day convention '{request.business_day_convention}'",
+                }
+            },
+        )
+    settled = resolve_settlement(request.trade_date, request.settlement_lag, cal, bdc)
+    return {
+        "trade_date": request.trade_date.isoformat(),
+        "settlement_date": settled.isoformat(),
+        "calendar": cal.name,
+        "business_day_convention": bdc.value,
+        "settlement_lag": request.settlement_lag,
+    }
+
+
 @app.get("/api/health")
 def health() -> dict[str, object]:
+    with _COUNTER_LOCK:
+        priced = _COUNTER["priced"]
     return {
         "status": "ok",
         "version": __version__,
         "uptime_s": round(time.time() - _STARTED_AT, 1),
-        "priced": _COUNTER["priced"],
+        "priced": priced,
     }
 
 
@@ -130,7 +197,7 @@ def price(request: PriceRequest) -> dict[str, object]:
     # benchmark curve is still the default when the caller supplies neither.
     use_curve = request.yield_rate is None and request.clean_price is None
     curve = _resolve_curve(request.curve) if use_curve else None
-    settlement = _settlement(request.settlement, request.bond)
+    settlement = _settlement(request.settlement, request.bond, request.trade_date)
     result = service.price(
         request.bond,
         settlement,
@@ -139,7 +206,7 @@ def price(request: PriceRequest) -> dict[str, object]:
         clean_price=request.clean_price,
         spread=request.spread,
     )
-    _COUNTER["priced"] += 1
+    _record_priced(1)
     payload = result.to_dict()
     payload["instrument"] = request.bond.model_dump(mode="json")
     if request.include_sensitivity:
@@ -152,19 +219,29 @@ def price(request: PriceRequest) -> dict[str, object]:
     return payload
 
 
+@app.post("/api/curve")
+def preview_curve(request: CurveSchema) -> dict[str, object]:
+    curve = _resolve_curve(request)
+    return {
+        "label": curve.label,
+        "kind": request.kind,
+        "points": [{"tenor": p.tenor, "rate": round(p.rate, 8)} for p in curve.pillars],
+    }
+
+
 @app.post("/api/batch")
 def batch(request: BatchRequest) -> dict[str, object]:
     curve = _resolve_curve(request.curve)
-    settlement = request.settlement or date.today()
+    settlement = _book_settlement(request)
     book = service.price_book(request.bonds, settlement, curve)
-    _COUNTER["priced"] += len(request.bonds)
+    _record_priced(len(request.bonds))
     return book.to_dict()
 
 
 @app.post("/api/scenarios")
 def scenarios(request: ScenarioRequest) -> dict[str, object]:
     curve = _resolve_curve(request.curve)
-    settlement = request.settlement or date.today()
+    settlement = _book_settlement(request)
     return service.scenarios(request.bonds, settlement, curve, request.shocks_bp)
 
 
@@ -195,6 +272,16 @@ def demand(request: DemandRequest) -> dict[str, object]:
 # ---------------------------------------------------------------------------
 # Sample book
 # ---------------------------------------------------------------------------
+@app.get("/api/demo/instruments")
+def demo_instruments() -> dict[str, object]:
+    bonds, _ = _sample_book()
+    return {
+        "as_of": "2026-12-05",
+        "count": len(bonds),
+        "bonds": [b.model_dump(mode="json") for b in bonds],
+    }
+
+
 @app.get("/api/demo")
 def demo(as_of: date | None = None) -> dict[str, object]:
     bonds, curve = _sample_book()
