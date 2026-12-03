@@ -73,17 +73,34 @@ python -m yubi_bond price --bonds sample/bonds.csv --curve sample/curve.csv \
 python -m uvicorn yubi_bond.adapters.api:app --port 8000
 ```
 
+### React dashboard (optional)
+
+A Vite + React frontend lives in `frontend/`. When a production build exists,
+the API serves it at `/`, `/dashboard`, `/console`, `/portfolio`, and
+`/scenarios`; otherwise it falls back to the bundled vanilla console.
+
+```bash
+cd frontend
+npm ci
+npm run dev     # http://localhost:5173, proxies /api to :8000
+npm run build   # emits frontend/dist, served automatically by the API
+```
+
 ## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/health` | liveness, version, instruments priced |
 | `GET` | `/api/meta` | supported conventions, calendars, benchmark curve |
+| `POST` | `/api/settlement` | roll a trade date to settlement on a calendar |
 | `POST` | `/api/price` | price one instrument from curve, yield, or clean price |
+| `POST` | `/api/curve` | preview a zero/par curve after bootstrapping |
 | `POST` | `/api/batch` | price a book and aggregate risk |
 | `POST` | `/api/scenarios` | reprice a book across parallel shocks |
 | `POST` | `/api/demand` | elasticity overlay |
+| `GET` | `/api/demo/instruments` | shipped sample book terms |
 | `GET` | `/api/demo` | the shipped sample book, priced |
+| `GET` | `/api/demo/scenarios` | the shipped book across parallel shocks |
 | `GET` | `/api/docs` | interactive OpenAPI reference |
 
 Every error is a typed envelope:
