@@ -74,6 +74,14 @@
     docRequestText: "",
     docResponseText: "",
     confirmResolver: null,
+    landingPreviewBond: null,
+    landingCli: "docker",
+  };
+
+  const CLI_SNIPPETS = {
+    docker: "docker compose up --build\n# Open http://localhost:8000",
+    cli: "pip install -e .\nyubi-bond serve --port 8000",
+    curl: 'curl -s -X POST http://localhost:8000/api/price \\\n  -H "Content-Type: application/json" \\\n  -d \'{"bond":{"isin":"IN9160A01022","face":100,"issue_date":"2024-06-15","maturity_date":"2031-06-15","coupon_rate":0.068,"frequency":2,"day_count":"ACT/ACT"},"settlement":"2026-12-05","spread":0}\'',
   };
 
   /* --------------------------------------------------------------------- */
@@ -118,6 +126,7 @@
     root.setAttribute("data-theme", state.theme);
     root.setAttribute("data-contrast", state.contrast);
     setText("#theme-toggle-label", state.theme === "dark" ? "Light" : "Dark");
+    setText("#land-theme-label", state.theme === "dark" ? "Light" : "Dark");
     setText("#mobile-theme-toggle", `Switch to ${state.theme === "dark" ? "Light" : "Dark"} mode`);
     const cBtn = $("#btn-contrast-toggle");
     if (cBtn) cBtn.setAttribute("aria-pressed", state.contrast === "high" ? "true" : "false");
@@ -335,6 +344,8 @@
       else btn.removeAttribute("aria-current");
     });
     $$(".view").forEach((section) => section.classList.toggle("hidden", section.id !== `view-${view}`));
+    const shell = $("#app-shell");
+    if (shell) shell.setAttribute("data-mode", view === "overview" ? "landing" : "workspace");
     setText("#view-title", VIEW_TITLES[view] || view);
     updateRunLabel();
 
@@ -492,14 +503,16 @@
     setDefaultDates();
     buildMobileNav();
     bindEvents();
+    initScrollChoreography();
     navigate(viewFromHash(), { push: false });
     renderKpiSkeletons();
 
     try {
-      const [meta, health, demoInst] = await Promise.all([
+      const [meta, health, demoInst, demoBook] = await Promise.all([
         api("/api/meta"),
         api("/api/health"),
         api("/api/demo/instruments").catch(() => null),
+        api(`/api/demo?as_of=${encodeURIComponent(state.sampleAsOf)}`).catch(() => null),
       ]);
       state.meta = meta;
       state.health = health;
@@ -515,11 +528,15 @@
       hydrateControls(meta);
       hydratePresets();
       renderOverviewPresets();
+      renderLandingPreviewTabs();
+      renderLandingBook(demoBook);
       renderDocs(meta);
       updateSystemStatus(health, true);
 
       setText("#proof-conventions", String(meta.day_counts.length));
       setText("#proof-calendars", String(meta.calendars.length));
+      animateNumber("#proof-conventions", meta.day_counts.length, (v) => String(Math.round(v)));
+      animateNumber("#proof-calendars", meta.calendars.length, (v) => String(Math.round(v)));
       setText("#curve-tag", `${state.curve.length} pillars`);
       setText("#snap-curve-count", `${state.curve.length} pillars`);
 
@@ -587,22 +604,95 @@
       .join("");
   }
 
+  function renderLandingPreviewTabs() {
+    const host = $("#land-preview-tabs");
+    if (!host) return;
+    const picks = [0, 10, 4].map((i) => state.sampleBonds[i]).filter(Boolean);
+    const list = picks.length ? picks : [DEFAULT_BOND];
+    state.landingPreviewBond = list[0];
+    host.innerHTML = list
+      .map((b, idx) => {
+        const active = idx === 0;
+        return `<button type="button" class="preview-tab${active ? " is-active" : ""}" role="tab" aria-selected="${active ? "true" : "false"}" data-isin="${escapeHtml(b.isin)}">${escapeHtml(b.name || b.isin)}</button>`;
+      })
+      .join("");
+  }
+
+  async function previewLandingBond(bond) {
+    if (!bond || !state.curve.length) return;
+    state.landingPreviewBond = bond;
+    $$("#land-preview-tabs .preview-tab").forEach((btn) => {
+      const active = btn.dataset.isin === bond.isin;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    try {
+      const r = await api("/api/price", {
+        method: "POST",
+        body: JSON.stringify({
+          bond,
+          settlement: state.sampleAsOf,
+          curve: activeCurvePayload(),
+          spread: 0,
+        }),
+      });
+      renderSnap(bond, r);
+    } catch (err) {
+      if (err.name !== "AbortError") announceToast(err.message, "error");
+    }
+  }
+
+  function renderLandingBook(book) {
+    if (!book || !Array.isArray(book.rows)) return;
+    setText("#land-book-badge", `${book.rows.length} instruments · ${book.settlement || state.sampleAsOf}`);
+    setText("#land-book-mv", money(book.market_value));
+    setText("#land-book-ytm", pct(book.weighted_ytm, 2));
+    setText("#land-book-dv01", fmt(book.total_dv01, 2));
+    animateNumber("#land-book-mv", Number(book.market_value), (v) => money(v));
+    animateNumber("#land-book-ytm", Number(book.weighted_ytm), (v) => pct(v, 2));
+    animateNumber("#land-book-dv01", Number(book.total_dv01), (v) => fmt(v, 2));
+  }
+
+  function renderSnap(bond, r) {
+    const label = bond?.name || r.isin;
+    const cleanStr = fmt(r.clean_price, 4);
+    const ytmStr = pct(r.yield, 3);
+    const dv01Str = fmt(r.dv01, 4);
+    setText("#snap-instrument", label);
+    setText("#snap-price", cleanStr);
+    setText("#snap-yield", ytmStr);
+    setText("#snap-duration", fmt(r.mod_duration, 3));
+    setText("#snap-dv01", dv01Str);
+    setText("#trace-kv-inst", label);
+    setText("#trace-kv-clean", cleanStr);
+    setText("#trace-kv-ytm", ytmStr);
+    setText("#trace-kv-dv01", dv01Str);
+  }
+
   function updateSystemStatus(health, ok, message) {
     const dot = $("#status-dot");
     const title = $("#system-title");
     const sub = $("#system-sub");
     const metaEl = $("#system-meta");
+    const landDot = $("#land-status-dot");
+    const landText = $("#land-status-text");
     dot.classList.remove("ok", "error");
+    if (landDot) landDot.classList.remove("ok", "error");
     if (ok && health) {
       dot.classList.add("ok");
       title.textContent = "Engine online";
       sub.textContent = "Deterministic core ready";
       metaEl.textContent = `v${health.version} · ${nf0.format(health.priced || 0)} priced`;
+      if (landDot) landDot.classList.add("ok");
+      if (landText) landText.textContent = `Engine online · v${health.version}`;
+      setText("#land-footer-version", `v${health.version}`);
     } else {
       dot.classList.add("error");
       title.textContent = "Engine unavailable";
       sub.textContent = message || "Unable to connect";
       metaEl.textContent = "Check API server";
+      if (landDot) landDot.classList.add("error");
+      if (landText) landText.textContent = "Engine unavailable";
     }
   }
 
@@ -618,6 +708,44 @@
     $("#btn-theme-toggle").addEventListener("click", toggleTheme);
     $("#mobile-theme-toggle").addEventListener("click", toggleTheme);
     $("#btn-contrast-toggle").addEventListener("click", toggleContrast);
+    $("#land-theme-toggle")?.addEventListener("click", toggleTheme);
+    $("#land-cmd-btn")?.addEventListener("click", openCmdModal);
+
+    $$("[data-scroll]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        document.getElementById(el.dataset.scroll)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    $("#land-preview-tabs")?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".preview-tab[data-isin]");
+      if (!btn) return;
+      const found = state.sampleBonds.find((b) => b.isin === btn.dataset.isin) || DEFAULT_BOND;
+      previewLandingBond(found);
+    });
+
+    $("#btn-open-snap-console")?.addEventListener("click", () => {
+      loadBondIntoConsole(state.landingPreviewBond || state.sampleBonds[0] || DEFAULT_BOND);
+    });
+
+    $("#land-cli-seg")?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg[data-cli]");
+      if (!btn) return;
+      const mode = btn.dataset.cli;
+      if (!CLI_SNIPPETS[mode]) return;
+      state.landingCli = mode;
+      $$("#land-cli-seg .seg").forEach((s) => {
+        const active = s === btn;
+        s.classList.toggle("is-active", active);
+        s.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      setText("#land-cli-code", CLI_SNIPPETS[mode]);
+    });
+
+    $("#btn-copy-cli")?.addEventListener("click", () => {
+      copyWithFeedback("#btn-copy-cli", $("#land-cli-code")?.textContent || CLI_SNIPPETS[state.landingCli], "Copy command");
+    });
 
     $("#confirm-cancel").addEventListener("click", () => closeConfirm(false));
     $("#confirm-close").addEventListener("click", () => closeConfirm(false));
@@ -1218,11 +1346,7 @@
     drawCurve($("#chart-curve"), state.resolvedZeroCurve, { height: 260, id: "console-curve" });
     setText("#curve-tag", `${state.resolvedZeroCurve.length} pillars`);
 
-    setText("#snap-instrument", readBond().name || r.isin);
-    setText("#snap-price", fmt(r.clean_price, 4));
-    setText("#snap-yield", pct(r.yield, 3));
-    setText("#snap-duration", fmt(r.mod_duration, 3));
-    setText("#snap-dv01", fmt(r.dv01, 4));
+    renderSnap(currentBond, r);
   }
 
   function renderCashflows(r) {
@@ -1438,6 +1562,16 @@
       <path d="${path}" fill="none" stroke="${opts.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
       ${marker}
     `;
+
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (opts.id === "overview" && !reduced) {
+      const line = svg.querySelector('path[fill="none"]');
+      if (line && typeof line.getTotalLength === "function") {
+        const len = Math.ceil(line.getTotalLength());
+        line.style.setProperty("--curve-len", String(len));
+        line.classList.add("is-drawing");
+      }
+    }
 
     if (opts.tipId && opts.formatTip) {
       attachChartHover(svg, opts.tipId, clean, (p) => ({ x: px(p.x), y: py(p.y) }), opts.formatTip);
@@ -2261,6 +2395,217 @@
     } else {
       box.textContent = state.docResponseText || 'Click "Try" on any endpoint to execute a live request.';
     }
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* Scroll Choreography & Trace Scrollytelling                            */
+  /* --------------------------------------------------------------------- */
+  const TRACE_STAGES = [
+    {
+      tag: "Stage 01 / 04",
+      title: "Schedule & settlement calendar roll",
+      badge: "ACT/ACT ICMA",
+      formula: "T+1 · Modified Following (IN) → Settle 2026-12-04",
+      copy: "Coupon anniversary dates are stepped backward from maturity on unadjusted calendar boundaries, then rolled onto valid Mumbai business days only for payment.",
+    },
+    {
+      tag: "Stage 02 / 04",
+      title: "Exact rational day-count fractions",
+      badge: "fractions.Fraction",
+      formula: "accrued_frac = Fraction(days_accrued, quasi_days × freq)",
+      copy: "Stub ratios, EOM alignment, and 9 market conventions remain exact rational Fractions up to the discount boundary — eliminating floating-point rounding drift.",
+    },
+    {
+      tag: "Stage 03 / 04",
+      title: "Decimal cash flows & curve discounting",
+      badge: "decimal.Decimal",
+      formula: "Dirty = Σ CF_k · DF(t_k) · Clean = Dirty − Accrued",
+      copy: "Each cash flow is rounded via ROUND_HALF_EVEN and discounted on the log-linear zero curve or ICMA street exponents (1 + y/f)^-(w+k).",
+    },
+    {
+      tag: "Stage 04 / 04",
+      title: "Safeguarded yield solver & risk sensitivities",
+      badge: "1e-10 tolerance",
+      formula: "|PV(y) − target| < 1e-10 · DV01 = |dP/dy| × 1e-4",
+      copy: "Bracketed Newton-bisection solves clean quotes reliably across extreme yields, while analytic duration and convexity match ±1 bp numerical repricing.",
+    },
+  ];
+
+  let activeTraceStep = 0;
+
+  function setTraceStage(idx, { scrollIntoView = false } = {}) {
+    const stage = TRACE_STAGES[idx];
+    if (!stage) return;
+    activeTraceStep = idx;
+    setText("#trace-stage-tag", stage.tag);
+    setText("#trace-stage-title", stage.title);
+    setText("#trace-stage-badge", stage.badge);
+    setText("#trace-stage-formula", stage.formula);
+    setText("#trace-stage-copy", stage.copy);
+    const meter = $("#trace-meter-fill");
+    if (meter) meter.style.transform = `scaleX(${((idx + 1) / TRACE_STAGES.length).toFixed(3)})`;
+
+    $$("#trace-dots .trace-dot").forEach((btn, i) => {
+      const active = i === idx;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    $$("#trace-steps .trace-step").forEach((card, i) => {
+      card.classList.toggle("is-active", i === idx);
+    });
+    if (scrollIntoView) {
+      const target = $(`#trace-steps .trace-step[data-trace-step="${idx}"]`);
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function animateNumber(sel, target, formatter, duration = 520) {
+    const el = $(sel);
+    if (!el || !Number.isFinite(target)) return;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || target === 0) {
+      el.textContent = formatter(target);
+      return;
+    }
+    const start = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = formatter(target * eased);
+      if (p < 1) requestAnimationFrame(step);
+      else el.textContent = formatter(target);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function initScrollChoreography() {
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!reduced) document.documentElement.classList.add("has-scroll-anim");
+
+    const reveals = $$("[data-reveal]");
+    if (reduced || !("IntersectionObserver" in window)) {
+      reveals.forEach((el) => el.setAttribute("data-revealed", "true"));
+    } else {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.setAttribute("data-revealed", "true");
+              io.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+      );
+      reveals.forEach((el) => io.observe(el));
+    }
+
+    // Trace step & dot clicks
+    $("#trace-dots")?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".trace-dot[data-trace-step]");
+      if (!btn) return;
+      setTraceStage(Number(btn.dataset.traceStep), { scrollIntoView: true });
+    });
+    $("#trace-steps")?.addEventListener("click", (e) => {
+      const card = e.target.closest(".trace-step[data-trace-step]");
+      if (!card) return;
+      setTraceStage(Number(card.dataset.traceStep));
+    });
+    $("#trace-steps")?.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.target.closest(".trace-step[data-trace-step]");
+      if (!card) return;
+      e.preventDefault();
+      setTraceStage(Number(card.dataset.traceStep));
+    });
+
+    // Cursor spotlight on interactive cards
+    const landing = $("#view-overview");
+    if (landing && !reduced) {
+      let spotPending = false;
+      landing.addEventListener("pointermove", (e) => {
+        if (spotPending) return;
+        spotPending = true;
+        requestAnimationFrame(() => {
+          spotPending = false;
+          const card = e.target.closest(".spotlight-card");
+          if (!card) return;
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty("--mx", `${(e.clientX - rect.left).toFixed(1)}px`);
+          card.style.setProperty("--my", `${(e.clientY - rect.top).toFixed(1)}px`);
+        });
+      });
+    }
+
+    // Continuous 60fps scroll progress, hero parallax, spy & trace scrubbing
+    const navEl = $("#landing-nav");
+    const heroEl = $("#land-hero");
+    const spyIds = ["land-architecture", "land-trace", "land-modules", "land-guarantees"];
+    let scrollPending = false;
+
+    const updateScroll = () => {
+      scrollPending = false;
+      if (state.view !== "overview") return;
+
+      const sy = window.scrollY || window.pageYOffset || 0;
+      const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = Math.max(0, Math.min(1, sy / docH));
+      if (navEl) {
+        navEl.style.setProperty("--scroll-p", progress.toFixed(4));
+        navEl.classList.toggle("is-scrolled", sy > 18);
+      }
+      if (heroEl && !reduced) {
+        heroEl.style.setProperty("--hero-p", Math.min(1, sy / 520).toFixed(4));
+      }
+
+      // Reveal fallback for fast jumps / anchor scrolls
+      const fold = window.innerHeight - 12;
+      reveals.forEach((el) => {
+        if (el.getAttribute("data-revealed") === "true") return;
+        const top = el.getBoundingClientRect().top;
+        if (top <= fold) el.setAttribute("data-revealed", "true");
+      });
+
+      // Active landing nav link spy
+      let activeId = spyIds[0];
+      const probe = 150;
+      spyIds.forEach((id) => {
+        const sec = document.getElementById(id);
+        if (sec && sec.getBoundingClientRect().top <= probe) activeId = id;
+      });
+      $$(".landing-link[data-scroll]").forEach((link) => {
+        link.classList.toggle("is-active", sy > 80 && link.dataset.scroll === activeId);
+      });
+
+      // Scrollytelling trace active step based on proximity to upper-mid viewport
+      const steps = $$("#trace-steps .trace-step[data-trace-step]");
+      if (steps.length) {
+        const targetY = window.innerHeight * 0.42;
+        let bestIdx = activeTraceStep;
+        let bestDist = Infinity;
+        steps.forEach((step, idx) => {
+          const r = step.getBoundingClientRect();
+          const mid = r.top + r.height * 0.5;
+          const dist = Math.abs(mid - targetY);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = idx;
+          }
+        });
+        if (bestIdx !== activeTraceStep) setTraceStage(bestIdx);
+      }
+    };
+
+    const scheduleScroll = () => {
+      if (scrollPending) return;
+      scrollPending = true;
+      requestAnimationFrame(updateScroll);
+    };
+
+    window.addEventListener("scroll", scheduleScroll, { passive: true });
+    window.addEventListener("resize", scheduleScroll, { passive: true });
+    setTraceStage(0);
+    updateScroll();
   }
 
   document.addEventListener("DOMContentLoaded", boot);
