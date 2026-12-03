@@ -12,7 +12,7 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <div class="app-shell">
+  <div class="app-shell" id="app-shell" data-mode="landing">
     <!-- Sidebar -->
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-top">
@@ -106,6 +106,48 @@
 
     <!-- Main Workspace -->
     <div class="workspace">
+      <!-- Landing Navbar (shown only in landing mode / #overview) -->
+      <header class="landing-nav" id="landing-nav" aria-label="Landing navigation">
+        <div class="landing-nav-inner">
+          <a class="brand brand-inline" href="#overview" data-view="overview" aria-label="Yubi Bond Engine home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
+                <path d="M6 5l6 7 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M12 12v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="brand-copy">
+              <span class="brand-name">Yubi</span>
+              <span class="brand-sub">Bond Engine</span>
+            </span>
+          </a>
+
+          <nav class="landing-links" aria-label="Landing sections">
+            <a class="landing-link" href="#land-architecture" data-scroll="land-architecture">Architecture</a>
+            <a class="landing-link" href="#land-trace" data-scroll="land-trace">Trace</a>
+            <a class="landing-link" href="#land-modules" data-scroll="land-modules">Modules</a>
+            <a class="landing-link" href="#land-guarantees" data-scroll="land-guarantees">Guarantees</a>
+            <button class="landing-link" type="button" data-goto="docs">API Reference</button>
+          </nav>
+
+          <div class="landing-nav-actions">
+            <button class="appearance-btn appearance-btn-sm" id="land-theme-toggle" type="button" aria-label="Switch color theme">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span id="land-theme-label">Light</span>
+            </button>
+            <button class="btn btn-secondary btn-sm landing-cmd-btn" id="land-cmd-btn" type="button" aria-label="Open command palette">
+              <span>Jump</span>
+              <kbd class="kbd" aria-hidden="true">⌘K</kbd>
+            </button>
+            <button class="btn btn-primary btn-sm" type="button" data-goto="console">
+              <span>Open console</span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 12h12M13 7l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+      </header>
+
       <header class="topbar">
         <div class="topbar-left">
           <button class="mobile-nav-btn" id="mobile-nav-btn" type="button" aria-controls="mobile-nav" aria-expanded="false" aria-label="Open navigation menu">
@@ -142,25 +184,26 @@
       </header>
 
       <main class="main" id="main-content" tabindex="-1">
-        <!-- ======================== OVERVIEW ======================== -->
-        <section class="view" id="view-overview" aria-labelledby="overview-title">
-          <div class="hero">
+        <!-- ======================== OVERVIEW / LANDING ======================== -->
+        <section class="view landing-page" id="view-overview" aria-labelledby="overview-title">
+          <div class="landing-backdrop" aria-hidden="true"></div>
+          <div class="hero" id="land-hero">
             <div class="hero-copy">
-              <div class="hero-kicker">
-                <span class="kicker-dot" aria-hidden="true"></span>
-                <span>Deterministic Fixed-Income Engine</span>
+              <div class="hero-kicker hero-stagger" style="--h-step:0">
+                <span class="status-dot ok" id="land-status-dot" aria-hidden="true"></span>
+                <span id="land-status-text">Deterministic Fixed-Income Engine</span>
               </div>
-              <h1 id="overview-title">Precision bond pricing and risk, built for audit.</h1>
-              <p class="hero-lead">Exact rational day counts, schedule-driven ICMA discounting, par-curve bootstrapping, and portfolio shock ladders — served by one stateless engine across HTTP, CLI, and CSV.</p>
-              <div class="hero-actions">
+              <h1 id="overview-title" class="hero-stagger" style="--h-step:1">Precision bond pricing and risk, built for audit.</h1>
+              <p class="hero-lead hero-stagger" style="--h-step:2">Exact rational day counts, schedule-driven ICMA discounting, par-curve bootstrapping, and portfolio shock ladders — served by one stateless engine across HTTP, CLI, and CSV.</p>
+              <div class="hero-actions hero-stagger" style="--h-step:3">
                 <button class="btn btn-primary" type="button" data-goto="console">
-                  <span>Open pricing console</span>
+                  <span>Launch pricing console</span>
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 12h12M13 7l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <button class="btn btn-secondary" type="button" data-goto="portfolio">Inspect sample book</button>
                 <button class="btn btn-ghost" type="button" data-goto="docs">API contract</button>
               </div>
-              <div class="hero-proof">
+              <div class="hero-proof hero-stagger" style="--h-step:4">
                 <div class="proof-item">
                   <span class="proof-value">1e-10</span>
                   <span class="proof-label">Safeguarded solver tolerance</span>
@@ -176,14 +219,15 @@
               </div>
             </div>
 
-            <div class="hero-panel panel spotlight-panel">
+            <div class="hero-panel panel spotlight-panel spotlight-card hero-panel-enter">
               <div class="panel-head">
                 <div>
-                  <p class="panel-eyebrow">Live engine telemetry</p>
+                  <p class="panel-eyebrow">Live engine preview</p>
                   <h2 class="panel-title" id="snap-instrument">Yubi 2034 7.18%</h2>
                 </div>
                 <span class="badge badge-accent" id="hero-curve-badge">INR Benchmark</span>
               </div>
+              <div class="landing-preview-tabs" id="land-preview-tabs" role="tablist" aria-label="Sample preview instruments"></div>
               <div class="snapshot-grid">
                 <div class="snapshot-metric">
                   <span class="metric-label">Clean price</span>
@@ -208,12 +252,15 @@
               </div>
               <div class="snapshot-foot">
                 <span>Hover curve to inspect pillars</span>
-                <span id="snap-curve-count">—</span>
+                <div class="snapshot-foot-right">
+                  <span id="snap-curve-count">—</span>
+                  <button class="btn btn-ghost btn-xs" type="button" id="btn-open-snap-console">Open in console →</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="quick-launch panel">
+          <div class="quick-launch panel" data-reveal="up">
             <div class="quick-launch-head">
               <div>
                 <p class="panel-eyebrow">Jump straight into an instrument</p>
@@ -224,9 +271,9 @@
             <div class="preset-cards" id="overview-presets"></div>
           </div>
 
-          <!-- Purposeful Bento Architecture Grid -->
-          <div class="bento-grid">
-            <article class="bento-card bento-wide panel">
+          <!-- Architecture & Quickstart Bento -->
+          <div class="bento-grid" id="land-architecture">
+            <article class="bento-card bento-wide panel spotlight-card" data-reveal="up">
               <div class="bento-head">
                 <div>
                   <p class="panel-eyebrow">Precision policy</p>
@@ -235,49 +282,236 @@
                 <span class="badge badge-neutral">No silent coercion</span>
               </div>
               <div class="pipeline-strip" aria-label="Precision pipeline stages">
-                <div class="pipeline-node">
+                <div class="pipeline-node" data-reveal="up" style="--stagger:0">
                   <span class="pipeline-type">datetime.date</span>
                   <span class="pipeline-desc">Unadjusted accrual grid; rolled payment dates</span>
                 </div>
                 <span class="pipeline-arrow" aria-hidden="true">→</span>
-                <div class="pipeline-node">
+                <div class="pipeline-node" data-reveal="up" style="--stagger:1">
                   <span class="pipeline-type">fractions.Fraction</span>
                   <span class="pipeline-desc">Exact day-count &amp; quasi-period stub ratios</span>
                 </div>
                 <span class="pipeline-arrow" aria-hidden="true">→</span>
-                <div class="pipeline-node">
+                <div class="pipeline-node" data-reveal="up" style="--stagger:2">
                   <span class="pipeline-type">decimal.Decimal</span>
                   <span class="pipeline-desc">Coupons &amp; principal (ROUND_HALF_EVEN)</span>
                 </div>
                 <span class="pipeline-arrow" aria-hidden="true">→</span>
-                <div class="pipeline-node">
+                <div class="pipeline-node" data-reveal="up" style="--stagger:3">
                   <span class="pipeline-type">float64 solver</span>
                   <span class="pipeline-desc">Bracketed Newton-bisection (1e-10 tol)</span>
                 </div>
               </div>
             </article>
 
-            <article class="bento-card panel">
-              <p class="panel-eyebrow">Risk verification</p>
-              <h3>Analytic &amp; numerical parity</h3>
-              <p class="bento-copy">Modified duration, convexity, and analytic DV01 are cross-checked against a ±1bp yield reprice from the exact same schedule pass.</p>
-              <div class="bento-meta-row">
-                <span class="chip">ACT/ACT ICMA</span>
-                <span class="chip">30/360 US</span>
-                <span class="chip">ACT/365F</span>
+            <article class="bento-card panel spotlight-card" data-reveal="up" style="--stagger:0">
+              <div class="bento-head">
+                <div>
+                  <p class="panel-eyebrow">One-command runtime</p>
+                  <h3>Run locally or via HTTP</h3>
+                </div>
+                <div class="segmented" id="land-cli-seg" role="tablist" aria-label="Quickstart commands">
+                  <button type="button" class="seg is-active" data-cli="docker" role="tab" aria-selected="true">Docker</button>
+                  <button type="button" class="seg" data-cli="cli" role="tab" aria-selected="false">CLI</button>
+                  <button type="button" class="seg" data-cli="curl" role="tab" aria-selected="false">API</button>
+                </div>
+              </div>
+              <pre class="code-box code-box-inline" id="land-cli-code">docker compose up --build
+# Open http://localhost:8000</pre>
+              <div class="bento-links" style="justify-content:space-between;align-items:center;">
+                <span class="form-hint" style="margin:0">Stateless container; zero external DB required.</span>
+                <button class="btn btn-secondary btn-xs" type="button" id="btn-copy-cli">Copy command</button>
               </div>
             </article>
 
-            <article class="bento-card panel">
-              <p class="panel-eyebrow">Adapters</p>
-              <h3>One core across HTTP, CLI &amp; CSV</h3>
-              <p class="bento-copy">Every view here calls FastAPI endpoints backed by the same stateless <code>PricingService</code> used by <code>yubi-bond price</code>.</p>
+            <article class="bento-card panel spotlight-card" data-reveal="up" style="--stagger:1">
+              <div class="bento-head">
+                <div>
+                  <p class="panel-eyebrow">Live sample portfolio</p>
+                  <h3>12-instrument INR desk book</h3>
+                </div>
+                <span class="badge badge-accent" id="land-book-badge">Sample book</span>
+              </div>
+              <div class="land-book-stats">
+                <div class="land-stat"><span>Market value</span><strong id="land-book-mv">—</strong></div>
+                <div class="land-stat"><span>Weighted YTM</span><strong id="land-book-ytm">—</strong></div>
+                <div class="land-stat"><span>Portfolio DV01</span><strong id="land-book-dv01">—</strong></div>
+              </div>
               <div class="bento-links">
-                <button class="btn btn-ghost btn-xs" type="button" data-goto="curve">Open Curve Lab →</button>
-                <button class="btn btn-ghost btn-xs" type="button" data-goto="elasticity">Open Elasticity →</button>
+                <button class="btn btn-secondary btn-xs" type="button" data-goto="portfolio">Open Portfolio →</button>
+                <button class="btn btn-ghost btn-xs" type="button" data-goto="scenarios">Run Shock Ladder →</button>
               </div>
             </article>
           </div>
+
+          <!-- Sticky Scrollytelling Valuation Trace -->
+          <section class="landing-section trace-section" id="land-trace" aria-labelledby="trace-heading">
+            <div class="landing-section-head" data-reveal="up">
+              <div>
+                <p class="eyebrow">Deterministic walkthrough</p>
+                <h2 id="trace-heading">Inside a single valuation pass</h2>
+              </div>
+              <button class="btn btn-ghost btn-sm" type="button" data-goto="console">Inspect live cash flows →</button>
+            </div>
+
+            <div class="trace-layout">
+              <div class="trace-sticky panel spotlight-card" data-reveal="up">
+                <div class="trace-sticky-head">
+                  <div>
+                    <span class="module-tag" id="trace-stage-tag">Stage 01 / 04</span>
+                    <h3 id="trace-stage-title">Schedule &amp; settlement calendar roll</h3>
+                  </div>
+                  <span class="badge badge-accent" id="trace-stage-badge">ACT/ACT ICMA</span>
+                </div>
+
+                <div class="trace-meter" aria-hidden="true">
+                  <div class="trace-meter-fill" id="trace-meter-fill"></div>
+                </div>
+
+                <div class="trace-stage-box">
+                  <div class="trace-formula" id="trace-stage-formula">T+1 · Modified Following (IN) → Settle 2026-12-04</div>
+                  <p class="trace-stage-copy" id="trace-stage-copy">Coupon anniversary dates are stepped backward from maturity on unadjusted calendar boundaries, then rolled onto valid Mumbai business days only for payment.</p>
+                </div>
+
+                <div class="trace-kv-grid" id="trace-stage-kv">
+                  <div class="trace-kv"><span>Instrument</span><strong id="trace-kv-inst">Yubi 2034 7.18%</strong></div>
+                  <div class="trace-kv"><span>Clean quote</span><strong id="trace-kv-clean">—</strong></div>
+                  <div class="trace-kv"><span>Street YTM</span><strong id="trace-kv-ytm">—</strong></div>
+                  <div class="trace-kv"><span>DV01 / 100</span><strong id="trace-kv-dv01">—</strong></div>
+                </div>
+
+                <div class="trace-dots" role="tablist" aria-label="Trace stage selector" id="trace-dots">
+                  <button type="button" class="trace-dot is-active" data-trace-step="0" role="tab" aria-selected="true">01 Dates</button>
+                  <button type="button" class="trace-dot" data-trace-step="1" role="tab" aria-selected="false">02 Fractions</button>
+                  <button type="button" class="trace-dot" data-trace-step="2" role="tab" aria-selected="false">03 Discounting</button>
+                  <button type="button" class="trace-dot" data-trace-step="3" role="tab" aria-selected="false">04 Risk</button>
+                </div>
+              </div>
+
+              <div class="trace-steps" id="trace-steps">
+                <article class="trace-step panel is-active" data-trace-step="0" tabindex="0">
+                  <span class="module-tag">01 · Accrual Schedule</span>
+                  <h3>Unadjusted grid before holiday rolling</h3>
+                  <p>Accrual periods always align to issue and maturity anniversaries under end-of-month rules, preventing stray weekend shifts from distorting coupon period counts or stub lengths.</p>
+                  <code class="trace-chip">calendar: IN · lag: T+1 · bdc: modified_following</code>
+                </article>
+                <article class="trace-step panel" data-trace-step="1" tabindex="0">
+                  <span class="module-tag">02 · Exact Rational Time</span>
+                  <h3>Zero float drift across 9 day counts</h3>
+                  <p>Every day-count ratio — including ACT/ACT ICMA quasi-periods, 30/360 US, 30E/360, and ACT/365F — stays an exact Python <code>fractions.Fraction</code> before solving.</p>
+                  <code class="trace-chip">accrued_frac = Fraction(days_accrued, quasi_days * freq)</code>
+                </article>
+                <article class="trace-step panel" data-trace-step="2" tabindex="0">
+                  <span class="module-tag">03 · Present Value Core</span>
+                  <h3>Clean = Dirty − Accrued as a strict invariant</h3>
+                  <p>Cash flows discount either continuously along bootstrapped log-linear discount factors or via street compounding <code>(1 + y/f)^-(w + k)</code>, keeping dirty and clean reconciled.</p>
+                  <code class="trace-chip">DF(t) = exp(-z(t) · t) · ROUND_HALF_EVEN</code>
+                </article>
+                <article class="trace-step panel" data-trace-step="3" tabindex="0">
+                  <span class="module-tag">04 · Safeguarded Risk</span>
+                  <h3>Newton-bisection within 1e-10 tolerance</h3>
+                  <p>Yield recovery and ±1 bp numerical DV01 checks converge inside a bracketed safeguard, exporting auditable cash-flow ladders and portfolio parallel shock curves.</p>
+                  <code class="trace-chip">abs(f(y)) &lt; 1e-10 · analytic == ±1bp DV01</code>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <!-- Modules Directory -->
+          <div class="landing-section" id="land-modules">
+            <div class="landing-section-head" data-reveal="up">
+              <div>
+                <p class="eyebrow">Integrated workspace</p>
+                <h2>Six purpose-built surfaces on one calculation core</h2>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" data-goto="console">Enter workspace →</button>
+            </div>
+            <div class="module-grid">
+              <button type="button" class="module-card panel spotlight-card" data-goto="console" data-reveal="up" style="--stagger:0">
+                <span class="module-tag">01 · Valuation</span>
+                <h3>Pricing Console</h3>
+                <p>Curve + Z-spread, street yield, or clean quote solving with cash-flow PVs and convexity curves.</p>
+              </button>
+              <button type="button" class="module-card panel spotlight-card" data-goto="portfolio" data-reveal="up" style="--stagger:1">
+                <span class="module-tag">02 · Aggregation</span>
+                <h3>Portfolio Risk</h3>
+                <p>Weighted YTM, duration, rating exposure bars, custom CSV upload, and row-click drilldowns.</p>
+              </button>
+              <button type="button" class="module-card panel spotlight-card" data-goto="scenarios" data-reveal="up" style="--stagger:2">
+                <span class="module-tag">03 · Stress Testing</span>
+                <h3>Scenario Ladder</h3>
+                <p>Parallel shock grids (±100 to ±300 bp or custom) with P&amp;L convexity bar visualization.</p>
+              </button>
+              <button type="button" class="module-card panel spotlight-card" data-goto="curve" data-reveal="up" style="--stagger:3">
+                <span class="module-tag">04 · Term Structure</span>
+                <h3>Curve Lab</h3>
+                <p>Edit zero pillars or bootstrap par yields via <code>POST /api/curve</code> and propagate workspace-wide.</p>
+              </button>
+              <button type="button" class="module-card panel spotlight-card" data-goto="elasticity" data-reveal="up" style="--stagger:4">
+                <span class="module-tag">05 · Market Overlay</span>
+                <h3>Elasticity &amp; Demand</h3>
+                <p>Linear and constant-elasticity demand, marginal revenue, and optimal price evaluation.</p>
+              </button>
+              <button type="button" class="module-card panel spotlight-card" data-goto="docs" data-reveal="up" style="--stagger:5">
+                <span class="module-tag">06 · Integration</span>
+                <h3>API Reference</h3>
+                <p>Live endpoint runner, request/response inspector, and copyable <code>curl</code> snippets.</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Guarantees & Honest Scope -->
+          <div class="landing-section" id="land-guarantees">
+            <div class="guarantees-grid">
+              <article class="panel guarantee-card spotlight-card" data-reveal="up" style="--stagger:0">
+                <p class="panel-eyebrow">Verified invariants</p>
+                <h3>Mathematical guarantees</h3>
+                <ul class="check-list">
+                  <li><strong>Clean = Dirty − Accrued</strong> enforced across every mode.</li>
+                  <li><strong>Schedule-derived exponents</strong> <code>(1 + y/f)^(w + k)</code> handle stubs and zero-coupons accurately.</li>
+                  <li><strong>Round-trip fidelity</strong> from clean price → yield → clean price within <code>1e-8</code>.</li>
+                  <li><strong>Analytic vs numerical DV01</strong> verified by ±1 bp yield repricing.</li>
+                </ul>
+              </article>
+              <article class="panel guarantee-card spotlight-card" data-reveal="up" style="--stagger:1">
+                <p class="panel-eyebrow">Explicit scope</p>
+                <h3>Transparent system boundaries</h3>
+                <ul class="check-list">
+                  <li><strong>Vanilla fixed-rate &amp; amortizing</strong> instruments (no callable, floating, or CDS modeling).</li>
+                  <li><strong>Hermetic runtime</strong> with shipped INR benchmark data and no external market feeds.</li>
+                  <li><strong>Stateless execution</strong> — CSV/JSON inputs in, auditable JSON/CSV analytics out.</li>
+                  <li><strong>Strict boundary schemas</strong> rejecting unknown fields and non-finite floats with <code>422</code>.</li>
+                </ul>
+              </article>
+            </div>
+          </div>
+
+          <!-- Closing CTA & Footer -->
+          <div class="landing-cta panel spotlight-card" data-reveal="up">
+            <div>
+              <p class="panel-eyebrow">Ready to inspect</p>
+              <h2>Start pricing instruments or stress-testing a book.</h2>
+              <p class="section-lead" style="margin-top:6px;">Every number in the workspace is computed live by the Python domain engine.</p>
+            </div>
+            <div class="landing-cta-actions">
+              <button class="btn btn-primary" type="button" data-goto="console">Open Pricing Console →</button>
+              <a class="btn btn-secondary" href="/api/docs" target="_blank" rel="noreferrer noopener">OpenAPI Swagger</a>
+            </div>
+          </div>
+
+          <footer class="landing-footer">
+            <div class="footer-left">
+              <strong>Yubi Bond Engine</strong>
+              <span id="land-footer-version">v1.0.0</span>
+            </div>
+            <div class="footer-links">
+              <button class="footer-link" type="button" data-goto="console">Console</button>
+              <button class="footer-link" type="button" data-goto="portfolio">Portfolio</button>
+              <button class="footer-link" type="button" data-goto="scenarios">Scenarios</button>
+              <button class="footer-link" type="button" data-goto="curve">Curve Lab</button>
+              <button class="footer-link" type="button" data-goto="docs">API Reference</button>
+            </div>
+          </footer>
         </section>
 
         <!-- ======================== CONSOLE ======================== -->
