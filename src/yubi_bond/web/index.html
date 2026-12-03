@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-contrast="standard">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
   <title>Yubi Bond Engine — Fixed-income pricing infrastructure</title>
   <meta name="description" content="Deterministic fixed-income pricing, risk analytics, curve bootstrapping, and portfolio scenarios.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -29,16 +29,16 @@
           </span>
         </a>
 
-        <button class="cmd-trigger" id="cmd-trigger" type="button" aria-label="Open command palette">
+        <button class="cmd-trigger" id="cmd-trigger" type="button" aria-label="Open command palette (Ctrl+K or Command+K)">
           <span class="cmd-trigger-left">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             <span>Quick jump…</span>
           </span>
-          <kbd class="kbd">⌘K</kbd>
+          <kbd class="kbd" aria-hidden="true">⌘K</kbd>
         </button>
 
-        <div class="nav-group-label">Workspace</div>
-        <nav class="nav" id="nav" aria-label="Workspace">
+        <div class="nav-group-label" id="nav-group-workspace">Workspace</div>
+        <nav class="nav" id="nav" aria-labelledby="nav-group-workspace">
           <button class="nav-item is-active" data-view="overview" type="button">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 016.5 5h11A2.5 2.5 0 0120 7.5v9a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5v-9z" stroke="currentColor" stroke-width="1.7"/><path d="M8 9.5h8M8 13h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             <span>Overview</span>
@@ -65,8 +65,8 @@
           </button>
         </nav>
 
-        <div class="nav-group-label">Developers</div>
-        <nav class="nav" aria-label="Developer tools">
+        <div class="nav-group-label" id="nav-group-devs">Developers</div>
+        <nav class="nav" aria-labelledby="nav-group-devs">
           <button class="nav-item" data-view="docs" type="button">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 4.5h8l4 4V18A1.5 1.5 0 0116.5 19.5h-10A1.5 1.5 0 015 18V6A1.5 1.5 0 016 4.5z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4.5V9h4.5M8 13h8M8 16h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             <span>API Reference</span>
@@ -75,6 +75,17 @@
       </div>
 
       <div class="sidebar-foot">
+        <div class="appearance-bar" role="group" aria-label="Appearance settings">
+          <button class="appearance-btn" id="btn-theme-toggle" type="button" aria-label="Switch color theme">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span id="theme-toggle-label">Light</span>
+          </button>
+          <button class="appearance-btn" id="btn-contrast-toggle" type="button" aria-pressed="false" aria-label="Toggle high contrast and reduced translucency">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.7"/><path d="M12 4a8 8 0 000 16V4z" fill="currentColor"/></svg>
+            <span id="contrast-toggle-label">Contrast</span>
+          </button>
+        </div>
+
         <div class="system-card" aria-live="polite">
           <div class="system-status">
             <span class="status-dot" id="status-dot" aria-hidden="true"></span>
@@ -85,6 +96,7 @@
           </div>
           <div class="system-meta" id="system-meta">—</div>
         </div>
+
         <a class="sidebar-link" href="/api/docs" target="_blank" rel="noreferrer noopener">
           <span>OpenAPI Swagger</span>
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 16l8-8M10 8h6v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -96,7 +108,7 @@
     <div class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="mobile-nav-btn" id="mobile-nav-btn" type="button" aria-controls="mobile-nav" aria-expanded="false" aria-label="Open navigation">
+          <button class="mobile-nav-btn" id="mobile-nav-btn" type="button" aria-controls="mobile-nav" aria-expanded="false" aria-label="Open navigation menu">
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </button>
           <div class="breadcrumbs" aria-label="Breadcrumb">
@@ -122,7 +134,7 @@
             </div>
             <span class="settlement-badge" id="settlement-badge" aria-live="polite" title="Settlement lag">T+1</span>
           </div>
-          <button class="btn btn-primary" id="btn-run" type="button">
+          <button class="btn btn-primary" id="btn-run" type="button" data-agent-action="primary-run">
             <span id="btn-run-label">Open console</span>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 12h12M13 7l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
@@ -138,8 +150,8 @@
                 <span class="kicker-dot" aria-hidden="true"></span>
                 <span>Deterministic Fixed-Income Engine</span>
               </div>
-              <h1 id="overview-title">Precision bond pricing and risk, without the black box.</h1>
-              <p class="hero-lead">Exact rational day counts, schedule-driven ICMA discounting, par-curve bootstrapping, and portfolio shock ladders — backed by one stateless engine across HTTP, CLI, and CSV.</p>
+              <h1 id="overview-title">Precision bond pricing and risk, built for audit.</h1>
+              <p class="hero-lead">Exact rational day counts, schedule-driven ICMA discounting, par-curve bootstrapping, and portfolio shock ladders — served by one stateless engine across HTTP, CLI, and CSV.</p>
               <div class="hero-actions">
                 <button class="btn btn-primary" type="button" data-goto="console">
                   <span>Open pricing console</span>
@@ -164,7 +176,7 @@
               </div>
             </div>
 
-            <div class="hero-panel panel">
+            <div class="hero-panel panel spotlight-panel">
               <div class="panel-head">
                 <div>
                   <p class="panel-eyebrow">Live engine telemetry</p>
@@ -212,27 +224,58 @@
             <div class="preset-cards" id="overview-presets"></div>
           </div>
 
-          <div class="feature-grid">
-            <article class="feature-card panel">
-              <div class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M7 7h10v10H7z" stroke="currentColor" stroke-width="1.7"/><path d="M9.5 14.5L11 13l2 2 2.5-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <!-- Purposeful Bento Architecture Grid -->
+          <div class="bento-grid">
+            <article class="bento-card bento-wide panel">
+              <div class="bento-head">
+                <div>
+                  <p class="panel-eyebrow">Precision policy</p>
+                  <h3>Exact rational arithmetic before the float boundary</h3>
+                </div>
+                <span class="badge badge-neutral">No silent coercion</span>
               </div>
-              <h3>Exact rational conventions</h3>
-              <p>Accrual periods and stub factors stay in <code>Fraction</code> and <code>Decimal</code> (<code>ROUND_HALF_EVEN</code>) with unadjusted accrual dates and rolled payment dates.</p>
+              <div class="pipeline-strip" aria-label="Precision pipeline stages">
+                <div class="pipeline-node">
+                  <span class="pipeline-type">datetime.date</span>
+                  <span class="pipeline-desc">Unadjusted accrual grid; rolled payment dates</span>
+                </div>
+                <span class="pipeline-arrow" aria-hidden="true">→</span>
+                <div class="pipeline-node">
+                  <span class="pipeline-type">fractions.Fraction</span>
+                  <span class="pipeline-desc">Exact day-count &amp; quasi-period stub ratios</span>
+                </div>
+                <span class="pipeline-arrow" aria-hidden="true">→</span>
+                <div class="pipeline-node">
+                  <span class="pipeline-type">decimal.Decimal</span>
+                  <span class="pipeline-desc">Coupons &amp; principal (ROUND_HALF_EVEN)</span>
+                </div>
+                <span class="pipeline-arrow" aria-hidden="true">→</span>
+                <div class="pipeline-node">
+                  <span class="pipeline-type">float64 solver</span>
+                  <span class="pipeline-desc">Bracketed Newton-bisection (1e-10 tol)</span>
+                </div>
+              </div>
             </article>
-            <article class="feature-card panel">
-              <div class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M5 18V9m7 9V6m7 12v-7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+
+            <article class="bento-card panel">
+              <p class="panel-eyebrow">Risk verification</p>
+              <h3>Analytic &amp; numerical parity</h3>
+              <p class="bento-copy">Modified duration, convexity, and analytic DV01 are cross-checked against a ±1bp yield reprice from the exact same schedule pass.</p>
+              <div class="bento-meta-row">
+                <span class="chip">ACT/ACT ICMA</span>
+                <span class="chip">30/360 US</span>
+                <span class="chip">ACT/365F</span>
               </div>
-              <h3>Auditable risk &amp; cash flows</h3>
-              <p>Macaulay and modified duration, convexity, analytic vs ±1bp yield DV01, and discounted cash-flow tables generated from the same schedule pass.</p>
             </article>
-            <article class="feature-card panel">
-              <div class="feature-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none"><path d="M13 5l-7 8h6l-1 6 7-8h-6l1-6z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+
+            <article class="bento-card panel">
+              <p class="panel-eyebrow">Adapters</p>
+              <h3>One core across HTTP, CLI &amp; CSV</h3>
+              <p class="bento-copy">Every view here calls FastAPI endpoints backed by the same stateless <code>PricingService</code> used by <code>yubi-bond price</code>.</p>
+              <div class="bento-links">
+                <button class="btn btn-ghost btn-xs" type="button" data-goto="curve">Open Curve Lab →</button>
+                <button class="btn btn-ghost btn-xs" type="button" data-goto="elasticity">Open Elasticity →</button>
               </div>
-              <h3>One contract across surfaces</h3>
-              <p>Strict <code>extra="forbid"</code> Pydantic validation and typed <code>YubiBondError</code> envelopes shared identically across FastAPI, CLI, and CSV pipelines.</p>
             </article>
           </div>
         </section>
@@ -252,6 +295,7 @@
                   <option value="">Load sample bond…</option>
                 </select>
               </div>
+              <button class="btn btn-secondary btn-sm" type="button" id="btn-copy-isin">Copy ISIN</button>
               <button class="btn btn-secondary btn-sm" type="button" id="btn-export-bond-json">Export JSON</button>
               <button class="btn btn-secondary btn-sm" type="button" id="btn-send-elasticity">Analyze elasticity</button>
             </div>
@@ -269,7 +313,7 @@
                 <span class="badge badge-neutral" id="bond-tag">Vanilla</span>
               </div>
 
-              <form id="bond-form" class="form" novalidate>
+              <form id="bond-form" class="form" novalidate data-agent-action="price-instrument">
                 <div class="form-section-title">Identity &amp; sizing</div>
                 <div class="field-grid cols-2">
                   <div class="field">
@@ -281,7 +325,7 @@
                     <input id="f-rating" name="rating" placeholder="AAA" maxlength="16">
                   </div>
                 </div>
-                <div class="field" style="margin-bottom:12px;">
+                <div class="field" style="margin-bottom:10px;">
                   <label class="field-label" for="f-name">Instrument name</label>
                   <input id="f-name" name="name" placeholder="Yubi 2034 7.18%" maxlength="120">
                 </div>
@@ -374,13 +418,13 @@
                 <div class="form-actions">
                   <button class="btn btn-primary btn-block" type="submit" id="btn-price">
                     <span class="btn-label">Price instrument</span>
-                    <kbd class="kbd kbd-on-accent">⌘↵</kbd>
+                    <kbd class="kbd kbd-on-accent" aria-hidden="true">⌘↵</kbd>
                   </button>
                 </div>
               </form>
             </article>
 
-            <article class="panel panel-valuation">
+            <article class="panel panel-valuation spotlight-panel">
               <div class="panel-head">
                 <div>
                   <p class="panel-eyebrow">Valuation output</p>
@@ -413,6 +457,14 @@
               </div>
 
               <div class="metrics-grid" id="metrics"></div>
+
+              <div class="audit-strip" id="audit-strip" aria-label="Valuation audit metadata">
+                <div class="audit-cell"><span>Settlement</span><strong id="audit-settlement">—</strong></div>
+                <div class="audit-cell"><span>Day count</span><strong id="audit-daycount">—</strong></div>
+                <div class="audit-cell"><span>Discounting</span><strong id="audit-basis">—</strong></div>
+                <div class="audit-cell"><span>Remaining flows</span><strong id="audit-flows">—</strong></div>
+              </div>
+
               <div class="callout hidden" id="pricing-warning" role="status"></div>
             </article>
           </div>
@@ -426,7 +478,7 @@
                 </div>
                 <div class="panel-actions">
                   <span class="badge badge-neutral" id="cf-count">—</span>
-                  <button class="btn btn-ghost btn-xs" type="button" id="btn-export-cf">CSV</button>
+                  <button class="btn btn-ghost btn-xs" type="button" id="btn-export-cf" aria-label="Export payment schedule as CSV">Export CSV</button>
                 </div>
               </div>
               <div class="table-wrap table-scroll">
@@ -455,7 +507,7 @@
                 </div>
                 <div class="panel-actions">
                   <span class="badge badge-neutral" id="curve-tag">—</span>
-                  <button class="btn btn-ghost btn-xs" type="button" data-goto="curve">Edit</button>
+                  <button class="btn btn-ghost btn-xs" type="button" data-goto="curve">Edit curve</button>
                 </div>
               </div>
               <div class="chart-host chart-pad" data-chart="console-curve">
@@ -476,7 +528,7 @@
             <div>
               <p class="eyebrow">Portfolio</p>
               <h1 id="portfolio-title">Book risk &amp; valuation</h1>
-              <p class="section-lead">Aggregate market value, weighted YTM, duration, and DV01. Click any holding to inspect its cash flows in the Console, or upload a custom CSV book.</p>
+              <p class="section-lead">Aggregate market value, weighted YTM, duration, and DV01. Select any holding to inspect its cash flows in the Console, or upload a custom CSV book.</p>
             </div>
             <div class="section-actions">
               <button class="btn btn-secondary" type="button" id="btn-open-csv-modal">Upload CSV</button>
@@ -487,6 +539,14 @@
           </div>
 
           <div class="kpi-grid" id="pf-kpis" aria-live="polite"></div>
+
+          <div class="composition-strip panel" id="pf-composition" aria-label="Rating exposure summary">
+            <div class="composition-head">
+              <span class="panel-eyebrow" style="margin:0">Market-value exposure by rating</span>
+              <span class="composition-legend" id="pf-comp-legend"></span>
+            </div>
+            <div class="composition-bar" id="pf-comp-bar"></div>
+          </div>
 
           <article class="panel">
             <div class="panel-head">
@@ -508,11 +568,11 @@
                   <tr>
                     <th>Instrument</th>
                     <th>Rating</th>
-                    <th class="num sortable" data-sort="clean_price">Clean</th>
-                    <th class="num sortable" data-sort="yield">YTM</th>
-                    <th class="num sortable" data-sort="mod_duration">Mod. dur</th>
-                    <th class="num sortable" data-sort="dv01">DV01</th>
-                    <th class="num sortable is-sorted" data-sort="market_value">MV</th>
+                    <th class="num sortable" data-sort="clean_price" tabindex="0">Clean</th>
+                    <th class="num sortable" data-sort="yield" tabindex="0">YTM</th>
+                    <th class="num sortable" data-sort="mod_duration" tabindex="0">Mod. dur</th>
+                    <th class="num sortable" data-sort="dv01" tabindex="0">DV01</th>
+                    <th class="num sortable is-sorted" data-sort="market_value" data-dir="desc" tabindex="0">MV</th>
                     <th>Weight</th>
                   </tr>
                 </thead>
@@ -551,7 +611,7 @@
                 <label class="field-label" for="sc-custom-input">Custom shock grid (bps)</label>
                 <div class="scenario-custom-row">
                   <input id="sc-custom-input" type="text" value="-100, -50, -25, 0, 25, 50, 100" aria-label="Custom shock grid in basis points">
-                  <button class="btn btn-secondary btn-sm" type="button" id="btn-run-custom-shocks">Run</button>
+                  <button class="btn btn-secondary btn-sm" type="button" id="btn-run-custom-shocks">Run shocks</button>
                 </div>
               </div>
             </div>
@@ -739,10 +799,16 @@
             <div class="docs-side">
               <article class="panel" style="margin-bottom:16px;">
                 <div class="panel-head">
-                  <div><p class="panel-eyebrow">Live response</p><h2 class="panel-title" id="doc-inspector-title">Select an endpoint</h2></div>
-                  <button class="btn btn-secondary btn-xs" type="button" id="btn-copy-curl">Copy curl</button>
+                  <div><p class="panel-eyebrow">Inspector</p><h2 class="panel-title" id="doc-inspector-title">Select an endpoint</h2></div>
+                  <div class="panel-actions">
+                    <div class="segmented" id="doc-tab-seg" role="tablist" aria-label="Inspector view">
+                      <button type="button" class="seg is-active" data-doc-tab="response" role="tab" aria-selected="true">Response</button>
+                      <button type="button" class="seg" data-doc-tab="request" role="tab" aria-selected="false">Request</button>
+                    </div>
+                    <button class="btn btn-secondary btn-xs" type="button" id="btn-copy-curl">Copy curl</button>
+                  </div>
                 </div>
-                <pre class="code-box" id="doc-response-box">Click "Try" on any endpoint to execute a live request.</pre>
+                <pre class="code-box" id="doc-response-box">Click "Try" on any endpoint to inspect its payload and execute a live request.</pre>
               </article>
 
               <article class="panel">
@@ -773,52 +839,78 @@
   </div>
 
   <!-- Mobile Nav Drawer -->
-  <div class="mobile-nav hidden" id="mobile-nav" aria-hidden="true">
+  <div class="mobile-nav hidden" id="mobile-nav" data-open="false" aria-hidden="true">
     <div class="mobile-nav-backdrop" id="mobile-nav-backdrop"></div>
-    <div class="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Navigation">
+    <div class="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
       <div class="mobile-nav-head">
         <span class="brand-name">Yubi</span>
-        <button class="icon-btn" id="mobile-nav-close" type="button" aria-label="Close navigation">
+        <button class="icon-btn" id="mobile-nav-close" type="button" aria-label="Close navigation menu">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
       </div>
-      <nav class="mobile-nav-links" id="mobile-nav-links"></nav>
+      <nav class="mobile-nav-links" id="mobile-nav-links" aria-label="Mobile navigation"></nav>
+      <div class="mobile-nav-foot">
+        <button class="btn btn-secondary btn-sm" id="mobile-theme-toggle" type="button">Switch theme</button>
+      </div>
     </div>
   </div>
 
   <!-- Command Palette Modal -->
-  <div class="modal-backdrop hidden" id="cmd-modal" aria-hidden="true">
+  <div class="modal-backdrop hidden" id="cmd-modal" data-open="false" aria-hidden="true">
     <div class="modal-dialog cmd-dialog" role="dialog" aria-modal="true" aria-label="Command palette">
       <div class="cmd-input-wrap">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <input id="cmd-input" type="text" placeholder="Jump to view, sample bond, or action…" autocomplete="off" spellcheck="false">
-        <kbd class="kbd">ESC</kbd>
+        <input id="cmd-input" type="text" placeholder="Jump to view, sample bond, theme, or action…" autocomplete="off" spellcheck="false" aria-label="Search commands and instruments">
+        <kbd class="kbd" aria-hidden="true">ESC</kbd>
       </div>
       <div class="cmd-results" id="cmd-results" role="listbox"></div>
     </div>
   </div>
 
   <!-- CSV Upload Modal -->
-  <div class="modal-backdrop hidden" id="csv-modal" aria-hidden="true">
+  <div class="modal-backdrop hidden" id="csv-modal" data-open="false" aria-hidden="true">
     <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="csv-modal-title">
       <div class="modal-head">
         <div>
           <p class="panel-eyebrow">Batch pricing</p>
           <h2 class="panel-title" id="csv-modal-title">Upload CSV bond book</h2>
         </div>
-        <button class="icon-btn" id="csv-modal-close" type="button" aria-label="Close CSV dialog">
+        <button class="icon-btn" id="csv-modal-close" type="button" aria-label="Close CSV upload dialog">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
       </div>
       <div class="modal-body">
         <p class="form-hint" style="margin-top:0;margin-bottom:12px;">Required columns: <code>isin, issue_date, maturity_date, coupon_rate, frequency</code>. Optional: <code>name, issuer, rating, currency, face, day_count, business_day_convention, calendar, settlement_lag, eom</code>.</p>
-        <input id="csv-file-input" type="file" accept=".csv,text/csv" class="file-input">
-        <textarea id="csv-textarea" class="csv-textarea" rows="8" placeholder="isin,name,issue_date,maturity_date,coupon_rate,frequency,day_count&#10;INE0DEMO0001,Demo 7.25% 2032,2024-01-15,2032-01-15,0.0725,2,ACT/ACT ICMA"></textarea>
+        <input id="csv-file-input" type="file" accept=".csv,text/csv" class="file-input" aria-label="Select CSV file">
+        <textarea id="csv-textarea" class="csv-textarea" rows="8" aria-label="CSV bond book text" placeholder="isin,name,issue_date,maturity_date,coupon_rate,frequency,day_count&#10;INE0DEMO0001,Demo 7.25% 2032,2024-01-15,2032-01-15,0.0725,2,ACT/ACT ICMA"></textarea>
         <div class="form-error hidden" id="csv-error" role="alert"></div>
       </div>
       <div class="modal-foot">
         <button class="btn btn-secondary" type="button" id="csv-load-template">Insert template</button>
         <button class="btn btn-primary" type="button" id="csv-submit">Price book via /api/batch</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Snippet Modal -->
+  <div class="modal-backdrop hidden" id="confirm-modal" data-open="false" aria-hidden="true">
+    <div class="modal-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal-head">
+        <div>
+          <p class="panel-eyebrow">Confirm workspace action</p>
+          <h2 class="panel-title" id="confirm-title">Confirm change</h2>
+        </div>
+        <button class="icon-btn" id="confirm-close" type="button" aria-label="Cancel and close confirmation">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-summary" id="confirm-summary"></p>
+        <dl class="confirm-params" id="confirm-params"></dl>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" type="button" id="confirm-cancel">Cancel</button>
+        <button class="btn btn-primary" type="button" id="confirm-action">Confirm</button>
       </div>
     </div>
   </div>

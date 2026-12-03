@@ -1,6 +1,6 @@
 /* ==========================================================================
    Yubi Bond Engine — Console Controller
-   Vanilla ES6+, zero build step, strict HTML escaping, AbortController guarded.
+   Token-aware SVG charts, View Transitions, Confirmation Snippets, Escaped DOM.
    ========================================================================== */
 
 (() => {
@@ -41,6 +41,8 @@
   };
 
   const state = {
+    theme: "dark",
+    contrast: "standard",
     meta: null,
     health: null,
     curve: [],
@@ -55,6 +57,8 @@
     portfolioFilter: "",
     portfolioSort: { key: "market_value", dir: "desc" },
     shocksBp: [-100, -50, -25, 0, 25, 50, 100],
+    lastScenarios: null,
+    lastDemand: null,
     bond: null,
     result: null,
     source: "curve",
@@ -64,8 +68,100 @@
     loaded: { portfolio: false, scenarios: false, elasticity: false },
     abort: { price: null, portfolio: null, scenarios: null, curve: null, demand: null },
     cmdIndex: 0,
+    cmdMatches: [],
     activeCurl: "",
+    docTab: "response",
+    docRequestText: "",
+    docResponseText: "",
+    confirmResolver: null,
   };
+
+  /* --------------------------------------------------------------------- */
+  /* Theme & Design Tokens                                                 */
+  /* --------------------------------------------------------------------- */
+  function readTokens() {
+    const cs = getComputedStyle(document.documentElement);
+    const get = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    return {
+      accent: get("--accent-primary", "#2dd4bf"),
+      pos: get("--signal-pos", "#5eead4"),
+      neg: get("--signal-neg", "#fb7185"),
+      inkMuted: get("--ink-muted", "#727b89"),
+      grid: get("--chart-grid", "rgba(255,255,255,0.07)"),
+      zero: get("--chart-zero", "rgba(255,255,255,0.22)"),
+      baseline: get("--chart-baseline", "#727b89"),
+      markerBg: get("--chart-marker-bg", "#0a0d12"),
+      panel: get("--surface-panel", "#141923"),
+    };
+  }
+
+  function initAppearance() {
+    try {
+      const savedTheme = localStorage.getItem("yubi_theme");
+      const savedContrast = localStorage.getItem("yubi_contrast");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        state.theme = savedTheme;
+      } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
+        state.theme = "light";
+      }
+      if (savedContrast === "high" || savedContrast === "standard") {
+        state.contrast = savedContrast;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    applyAppearance({ redraw: false });
+  }
+
+  function applyAppearance({ redraw = true } = {}) {
+    const root = document.documentElement;
+    root.setAttribute("data-theme", state.theme);
+    root.setAttribute("data-contrast", state.contrast);
+    setText("#theme-toggle-label", state.theme === "dark" ? "Light" : "Dark");
+    setText("#mobile-theme-toggle", `Switch to ${state.theme === "dark" ? "Light" : "Dark"} mode`);
+    const cBtn = $("#btn-contrast-toggle");
+    if (cBtn) cBtn.setAttribute("aria-pressed", state.contrast === "high" ? "true" : "false");
+    setText("#contrast-toggle-label", state.contrast === "high" ? "High" : "Contrast");
+
+    try {
+      localStorage.setItem("yubi_theme", state.theme);
+      localStorage.setItem("yubi_contrast", state.contrast);
+    } catch {
+      // ignore storage errors
+    }
+
+    if (redraw) redrawVisibleCharts();
+  }
+
+  function toggleTheme() {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    applyAppearance();
+    announceToast(`Switched to ${state.theme === "light" ? "Archival Broadsheet (Light)" : "Nocturne Ledger (Dark)"} theme.`, "success");
+  }
+
+  function toggleContrast() {
+    state.contrast = state.contrast === "standard" ? "high" : "standard";
+    applyAppearance();
+    announceToast(`High-contrast mode ${state.contrast === "high" ? "enabled" : "disabled"}.`, "success");
+  }
+
+  function redrawVisibleCharts() {
+    if (state.resolvedZeroCurve.length >= 2) {
+      drawCurve($("#chart-overview"), state.resolvedZeroCurve, { height: 220, id: "overview" });
+      drawCurve($("#chart-curve"), state.resolvedZeroCurve, { height: 260, id: "console-curve" });
+      if (state.view === "curve") {
+        drawCurve($("#chart-curve-big"), state.resolvedZeroCurve, {
+          height: 340,
+          width: 720,
+          id: "lab",
+          baseline: state.benchmarkCurve,
+        });
+      }
+    }
+    if (state.result) renderSensitivity(state.result);
+    if (state.lastScenarios) drawScenarioBars($("#chart-scenarios"), state.lastScenarios.columns || []);
+    if (state.lastDemand) renderDemand(state.lastDemand);
+  }
 
   /* --------------------------------------------------------------------- */
   /* Utilities                                                             */
@@ -130,6 +226,56 @@
   }
 
   /* --------------------------------------------------------------------- */
+  /* Animated Overlay Lifecycle                                            */
+  /* --------------------------------------------------------------------- */
+  function openOverlay(el) {
+    if (!el) return;
+    clearTimeout(el._closeTimer);
+    el.classList.remove("hidden");
+    el.setAttribute("aria-hidden", "false");
+    requestAnimationFrame(() => el.setAttribute("data-open", "true"));
+  }
+
+  function closeOverlay(el) {
+    if (!el || el.classList.contains("hidden")) return;
+    el.setAttribute("data-open", "false");
+    el.setAttribute("aria-hidden", "true");
+    clearTimeout(el._closeTimer);
+    el._closeTimer = setTimeout(() => {
+      if (el.getAttribute("data-open") === "false") el.classList.add("hidden");
+    }, 180);
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* Confirmation Snippet Dialog                                           */
+  /* --------------------------------------------------------------------- */
+  function confirmAction({ title, summary, params, actionLabel }) {
+    return new Promise((resolve) => {
+      state.confirmResolver = resolve;
+      setText("#confirm-title", title);
+      setText("#confirm-summary", summary);
+      setText("#confirm-action", actionLabel);
+      $("#confirm-params").innerHTML = (params || [])
+        .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`)
+        .join("");
+
+      openOverlay($("#confirm-modal"));
+      $("#confirm-action").focus();
+    });
+  }
+
+  function closeConfirm(accepted) {
+    const modal = $("#confirm-modal");
+    if (modal.classList.contains("hidden")) return;
+    closeOverlay(modal);
+    if (state.confirmResolver) {
+      const done = state.confirmResolver;
+      state.confirmResolver = null;
+      done(Boolean(accepted));
+    }
+  }
+
+  /* --------------------------------------------------------------------- */
   /* API Transport                                                         */
   /* --------------------------------------------------------------------- */
   async function api(path, options = {}, abortKey = null) {
@@ -173,15 +319,14 @@
   }
 
   /* --------------------------------------------------------------------- */
-  /* Routing                                                               */
+  /* Routing with View Transitions                                         */
   /* --------------------------------------------------------------------- */
   function viewFromHash() {
     const raw = (location.hash || "#overview").replace(/^#/, "").trim().toLowerCase();
     return VIEWS.includes(raw) ? raw : "overview";
   }
 
-  function navigate(view, { push = true } = {}) {
-    if (!VIEWS.includes(view)) view = "overview";
+  function applyViewDOM(view, push) {
     state.view = view;
     $$(".nav-item").forEach((btn) => {
       const active = btn.dataset.view === view;
@@ -202,6 +347,18 @@
 
     const main = $("#main-content");
     if (main) main.focus({ preventScroll: true });
+  }
+
+  function navigate(view, { push = true } = {}) {
+    if (!VIEWS.includes(view)) view = "overview";
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.startViewTransition && !reduced && state.meta && state.view !== view) {
+      const vt = document.startViewTransition(() => applyViewDOM(view, push));
+      vt.ready.catch(() => {});
+      vt.finished.catch(() => {});
+    } else {
+      applyViewDOM(view, push);
+    }
   }
 
   function refreshView() {
@@ -239,8 +396,7 @@
 
   function openMobileNav() {
     const nav = $("#mobile-nav");
-    nav.classList.remove("hidden");
-    nav.setAttribute("aria-hidden", "false");
+    openOverlay(nav);
     $("#mobile-nav-btn").setAttribute("aria-expanded", "true");
     $("#mobile-nav-close").focus();
   }
@@ -248,23 +404,18 @@
   function closeMobileNav() {
     const nav = $("#mobile-nav");
     if (!nav || nav.classList.contains("hidden")) return;
-    nav.classList.add("hidden");
-    nav.setAttribute("aria-hidden", "true");
+    closeOverlay(nav);
     $("#mobile-nav-btn").setAttribute("aria-expanded", "false");
   }
 
   function openCsvModal() {
     $("#csv-error").classList.add("hidden");
-    $("#csv-modal").classList.remove("hidden");
-    $("#csv-modal").setAttribute("aria-hidden", "false");
+    openOverlay($("#csv-modal"));
     $("#csv-textarea").focus();
   }
 
   function closeCsvModal() {
-    const modal = $("#csv-modal");
-    if (modal.classList.contains("hidden")) return;
-    modal.classList.add("hidden");
-    modal.setAttribute("aria-hidden", "true");
+    closeOverlay($("#csv-modal"));
   }
 
   /* --------------------------------------------------------------------- */
@@ -278,6 +429,8 @@
     }));
     items.push(
       { title: "Price current instrument", kind: "Action", action: () => { navigate("console"); priceInstrument(); } },
+      { title: `Switch to ${state.theme === "dark" ? "Light (Broadsheet)" : "Dark (Ledger)"} theme`, kind: "Appearance", action: () => toggleTheme() },
+      { title: `${state.contrast === "high" ? "Disable" : "Enable"} high-contrast mode`, kind: "Appearance", action: () => toggleContrast() },
       { title: "Reset benchmark curve", kind: "Action", action: () => resetCurve() },
       { title: "Upload custom CSV book", kind: "Action", action: () => { navigate("portfolio"); openCsvModal(); } },
       { title: "Export console valuation JSON", kind: "Action", action: () => exportBondJson() },
@@ -294,8 +447,7 @@
 
   function openCmdModal() {
     const modal = $("#cmd-modal");
-    modal.classList.remove("hidden");
-    modal.setAttribute("aria-hidden", "false");
+    openOverlay(modal);
     const input = $("#cmd-input");
     input.value = "";
     state.cmdIndex = 0;
@@ -304,10 +456,7 @@
   }
 
   function closeCmdModal() {
-    const modal = $("#cmd-modal");
-    if (modal.classList.contains("hidden")) return;
-    modal.classList.add("hidden");
-    modal.setAttribute("aria-hidden", "true");
+    closeOverlay($("#cmd-modal"));
   }
 
   function renderCmdResults(query) {
@@ -339,6 +488,7 @@
   /* Boot                                                                  */
   /* --------------------------------------------------------------------- */
   async function boot() {
+    initAppearance();
     setDefaultDates();
     buildMobileNav();
     bindEvents();
@@ -465,6 +615,17 @@
       if (btn) navigate(btn.dataset.view);
     });
 
+    $("#btn-theme-toggle").addEventListener("click", toggleTheme);
+    $("#mobile-theme-toggle").addEventListener("click", toggleTheme);
+    $("#btn-contrast-toggle").addEventListener("click", toggleContrast);
+
+    $("#confirm-cancel").addEventListener("click", () => closeConfirm(false));
+    $("#confirm-close").addEventListener("click", () => closeConfirm(false));
+    $("#confirm-action").addEventListener("click", () => closeConfirm(true));
+    $("#confirm-modal").addEventListener("click", (e) => {
+      if (e.target === $("#confirm-modal")) closeConfirm(false);
+    });
+
     document.addEventListener("click", (e) => {
       const navItem = e.target.closest("[data-view]");
       if (navItem && navItem.closest(".sidebar, .brand")) {
@@ -532,13 +693,13 @@
         closeMobileNav();
         closeCmdModal();
         closeCsvModal();
+        closeConfirm(false);
       }
     });
 
     window.addEventListener("hashchange", () => navigate(viewFromHash(), { push: false }));
     window.addEventListener("popstate", () => navigate(viewFromHash(), { push: false }));
 
-    // Quote source segmented control
     $("#source-seg").addEventListener("click", (e) => {
       const btn = e.target.closest(".seg");
       if (!btn) return;
@@ -574,6 +735,7 @@
       else if (state.view === "elasticity") evaluateDemand();
     });
 
+    $("#btn-copy-isin").addEventListener("click", () => copyWithFeedback("#btn-copy-isin", readBond().isin, "Copy ISIN"));
     $("#btn-export-bond-json").addEventListener("click", exportBondJson);
     $("#btn-export-cf").addEventListener("click", exportCashflowsCsv);
     $("#btn-send-elasticity").addEventListener("click", () => {
@@ -606,7 +768,17 @@
       ].join("\n");
     });
     $("#csv-submit").addEventListener("click", importCustomCsv);
-    $("#btn-reset-book").addEventListener("click", () => {
+    $("#btn-reset-book").addEventListener("click", async () => {
+      const ok = await confirmAction({
+        title: "Restore shipped sample book",
+        summary: "Discard the uploaded custom CSV book and revert Portfolio and Scenarios to the 12 shipped instruments.",
+        params: [
+          ["Current book", `${state.customBonds?.length || 0} custom instruments`],
+          ["Target book", `${state.sampleBonds.length} shipped instruments`],
+        ],
+        actionLabel: "Restore sample book",
+      });
+      if (!ok) return;
       state.customBonds = null;
       $("#btn-reset-book").classList.add("hidden");
       state.loaded.portfolio = false;
@@ -621,7 +793,7 @@
     });
 
     $$("th.sortable").forEach((th) => {
-      th.addEventListener("click", () => {
+      const toggleSort = () => {
         const key = th.dataset.sort;
         if (state.portfolioSort.key === key) {
           state.portfolioSort.dir = state.portfolioSort.dir === "desc" ? "asc" : "desc";
@@ -635,14 +807,20 @@
           else el.removeAttribute("data-dir");
         });
         if (state.portfolioBook) renderPortfolioTable();
+      };
+      th.addEventListener("click", toggleSort);
+      th.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleSort();
+        }
       });
     });
 
     $("#pf-body").addEventListener("click", (e) => {
       const row = e.target.closest("tr[data-isin]");
       if (!row) return;
-      const pool = state.customBonds || state.sampleBonds;
-      const found = pool.find((b) => b.isin === row.dataset.isin);
+      const found = activeBondsPool().find((b) => b.isin === row.dataset.isin);
       if (found) loadBondIntoConsole(found);
     });
     $("#pf-body").addEventListener("keydown", (e) => {
@@ -650,8 +828,7 @@
       const row = e.target.closest("tr[data-isin]");
       if (!row) return;
       e.preventDefault();
-      const pool = state.customBonds || state.sampleBonds;
-      const found = pool.find((b) => b.isin === row.dataset.isin);
+      const found = activeBondsPool().find((b) => b.isin === row.dataset.isin);
       if (found) loadBondIntoConsole(found);
     });
 
@@ -706,7 +883,7 @@
       });
     });
     $("#btn-apply-curve").addEventListener("click", applyCurve);
-    $("#btn-reset-curve").addEventListener("click", resetCurve);
+    $("#btn-reset-curve").addEventListener("click", () => resetCurve({ confirm: true }));
 
     // Elasticity events
     $("#demand-seg").addEventListener("click", (e) => {
@@ -740,17 +917,23 @@
       const tryBtn = e.target.closest("button[data-try-idx]");
       if (tryBtn) runDocSample(Number(tryBtn.dataset.tryIdx));
     });
-    $("#btn-copy-curl").addEventListener("click", async () => {
+    $("#doc-tab-seg").addEventListener("click", (e) => {
+      const btn = e.target.closest(".seg[data-doc-tab]");
+      if (!btn) return;
+      state.docTab = btn.dataset.docTab;
+      $$("#doc-tab-seg .seg").forEach((s) => {
+        const active = s === btn;
+        s.classList.toggle("is-active", active);
+        s.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      renderDocInspector();
+    });
+    $("#btn-copy-curl").addEventListener("click", () => {
       if (!state.activeCurl) {
         announceToast("Select and run an endpoint first.", "error");
         return;
       }
-      try {
-        await navigator.clipboard.writeText(state.activeCurl);
-        announceToast("Copied curl command to clipboard.", "success");
-      } catch {
-        announceToast("Clipboard unavailable in this browser context.", "error");
-      }
+      copyWithFeedback("#btn-copy-curl", state.activeCurl, "Copy curl");
     });
 
     // Settlement sync
@@ -927,7 +1110,7 @@
       const result = await api("/api/price", { method: "POST", body: JSON.stringify(body) }, "price");
       state.result = result;
       state.bond = bond;
-      $("#form-error").classList.add("hidden");
+      errBox.classList.add("hidden");
       renderPricing(result);
       state.health = {
         ...state.health,
@@ -938,7 +1121,6 @@
       if (!silent) announceToast("Instrument priced.", "success");
     } catch (err) {
       if (err.name === "AbortError") return;
-      const errBox = $("#form-error");
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
       announceToast(err.message, "error");
@@ -957,19 +1139,19 @@
   }
 
   function renderKpiError() {
-    $("#kpis").innerHTML = `<div class="kpi" style="grid-column:1/-1"><div class="kpi-label">Engine status</div><div class="kpi-value" style="font-size:18px;color:var(--danger)">Unavailable</div><div class="kpi-foot">Start the API server to price instruments.</div></div>`;
+    $("#kpis").innerHTML = `<div class="kpi" style="grid-column:1/-1"><div class="kpi-label">Engine status</div><div class="kpi-value" style="font-size:18px;color:var(--signal-neg)">Unavailable</div><div class="kpi-foot">Start the API server to price instruments.</div></div>`;
   }
 
   function renderPricing(r) {
     const vsPar = Number(r.clean_price) - Number(readBond().face || 100);
     const dir = vsPar >= 0 ? "up" : "down";
-    const sign = vsPar >= 0 ? "+" : "";
+    const arrow = vsPar >= 0 ? "▲ +" : "▼ ";
     const kpis = [
       {
         label: "Clean price",
         value: fmt(r.clean_price, 4),
         unit: r.currency,
-        foot: `<span class="kpi-delta ${dir}">${sign}${fmt(vsPar, 3)}</span> vs face`,
+        foot: `<span class="kpi-delta ${dir}">${arrow}${fmt(vsPar, 3)}</span> vs face`,
       },
       { label: "Yield to maturity", value: pct(r.yield, 3), unit: "", foot: "Street annualized" },
       { label: "Modified duration", value: fmt(r.mod_duration, 3), unit: "yrs", foot: "First-order risk" },
@@ -986,12 +1168,25 @@
       )
       .join("");
 
-    setText("#hero-price", fmt(r.clean_price, 4));
+    const heroPrice = $("#hero-price");
+    if (heroPrice) {
+      heroPrice.classList.add("is-updating");
+      requestAnimationFrame(() => {
+        setText(heroPrice, fmt(r.clean_price, 4));
+        setTimeout(() => heroPrice.classList.remove("is-updating"), 140);
+      });
+    }
     setText("#hero-dirty", `Dirty ${fmt(r.dirty_price, 4)}`);
     setText("#hero-accrued", `Accrued ${fmt(r.accrued, 4)}`);
     setText("#val-mode", state.source.toUpperCase());
     setText("#val-sub", `${r.isin} · settled ${r.settlement}${r.curve ? ` · ${r.curve}` : ""}`);
-    setText("#bond-tag", Number(readBond().coupon_rate) === 0 ? "Zero coupon" : "Vanilla");
+    const currentBond = readBond();
+    setText("#bond-tag", Number(currentBond.coupon_rate) === 0 ? "Zero coupon" : "Vanilla");
+
+    setText("#audit-settlement", r.settlement || "—");
+    setText("#audit-daycount", currentBond.day_count || "—");
+    setText("#audit-basis", state.source === "curve" ? `Zero exp(-z·t)${Number($("#f-spread").value) ? ` +${$("#f-spread").value}bp` : ""}` : "Street (1+y/f)^(w+k)");
+    setText("#audit-flows", `${(r.cashflows || []).length} future`);
 
     const metrics = [
       ["Macaulay dur.", `${fmt(r.mac_duration, 4)} yrs`],
@@ -1023,7 +1218,6 @@
     drawCurve($("#chart-curve"), state.resolvedZeroCurve, { height: 260, id: "console-curve" });
     setText("#curve-tag", `${state.resolvedZeroCurve.length} pillars`);
 
-    // Sync Overview live snapshot
     setText("#snap-instrument", readBond().name || r.isin);
     setText("#snap-price", fmt(r.clean_price, 4));
     setText("#snap-yield", pct(r.yield, 3));
@@ -1056,6 +1250,17 @@
       .join("");
   }
 
+  async function copyWithFeedback(btnSel, value, defaultLabel) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setText(btnSel, "Copied ✓");
+      announceToast(`Copied "${value.slice(0, 32)}${value.length > 32 ? "…" : ""}"`, "success");
+      setTimeout(() => setText(btnSel, defaultLabel), 1500);
+    } catch {
+      announceToast("Clipboard unavailable in this browser context.", "error");
+    }
+  }
+
   function exportBondJson() {
     if (!state.result) {
       announceToast("No pricing result to export yet.", "error");
@@ -1081,19 +1286,18 @@
   }
 
   /* --------------------------------------------------------------------- */
-  /* Interactive SVG Charts                                                */
+  /* Interactive Token-Driven SVG Charts                                   */
   /* --------------------------------------------------------------------- */
   function emptyChart(message) {
-    return `<text x="50%" y="50%" text-anchor="middle" fill="#677183" font-size="13" font-family="ui-sans-serif,system-ui">${escapeHtml(message)}</text>`;
+    const T = readTokens();
+    return `<text x="50%" y="50%" text-anchor="middle" fill="${T.inkMuted}" font-size="13" font-family="ui-sans-serif,system-ui">${escapeHtml(message)}</text>`;
   }
 
   function attachChartHover(svg, tipId, pts, toScreen, formatLabel) {
     const tip = $(`#${tipId}`);
     if (!tip || !pts.length) return;
-    const host = svg.closest(".chart-host");
-    if (!host) return;
+    const T = readTokens();
 
-    // Remove previous overlay listener via clone or single property
     svg.onmousemove = (event) => {
       const rect = svg.getBoundingClientRect();
       if (!rect.width) return;
@@ -1119,11 +1323,19 @@
         svg.appendChild(guide);
       }
       guide.innerHTML = `
-        <line x1="${pos.x.toFixed(2)}" y1="16" x2="${pos.x.toFixed(2)}" y2="${(vb.height - 30).toFixed(2)}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 3" />
-        <circle cx="${pos.x.toFixed(2)}" cy="${pos.y.toFixed(2)}" r="4.5" fill="#34d399" stroke="#06080c" stroke-width="2" />
+        <line x1="${pos.x.toFixed(2)}" y1="16" x2="${pos.x.toFixed(2)}" y2="${(vb.height - 30).toFixed(2)}" stroke="${T.zero}" stroke-dasharray="3 3" />
+        <circle cx="${pos.x.toFixed(2)}" cy="${pos.y.toFixed(2)}" r="4.5" fill="${T.accent}" stroke="${T.markerBg}" stroke-width="2" />
       `;
       tip.textContent = formatLabel(best);
       tip.classList.remove("hidden");
+      const host = svg.closest(".chart-host");
+      if (host) {
+        const hostW = host.clientWidth || rect.width;
+        const tipW = tip.offsetWidth || 120;
+        const screenX = (pos.x / vb.width) * rect.width;
+        const clampedX = Math.max(8, Math.min(hostW - tipW - 8, screenX - tipW / 2));
+        tip.style.transform = `translate3d(${clampedX.toFixed(1)}px, 0, 0)`;
+      }
     };
     svg.onmouseleave = () => {
       tip.classList.add("hidden");
@@ -1133,6 +1345,7 @@
   }
 
   function renderSensitivity(r) {
+    const T = readTokens();
     const series = Array.isArray(r.sensitivity) ? r.sensitivity : [];
     const svg = $("#chart-sensitivity");
     if (!series.length) {
@@ -1145,7 +1358,7 @@
       x: (p) => Number(p.yield) * 100,
       y: (p) => Number(p.clean),
       height: 220,
-      color: "#34d399",
+      color: T.accent,
       markerX: Number(r.yield) * 100,
       markerY: Number(r.clean_price),
       formatTip: (p) => `YTM ${p.x.toFixed(2)}% · Clean ${p.y.toFixed(3)}`,
@@ -1154,6 +1367,7 @@
   }
 
   function drawSeries(svg, points, opts) {
+    const T = readTokens();
     const W = 560;
     const H = opts.height || 220;
     const pad = { t: 16, r: 16, b: 30, l: 54 };
@@ -1185,15 +1399,18 @@
     for (let i = 0; i <= 4; i += 1) {
       const v = ymin + (i / 4) * (ymax - ymin);
       const y = py(v);
-      gridLines.push(`<line x1="${pad.l}" y1="${y.toFixed(2)}" x2="${W - pad.r}" y2="${y.toFixed(2)}" stroke="rgba(255,255,255,0.06)" />`);
-      gridLines.push(`<text x="${pad.l - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="#677183" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(fmt(v, 2))}</text>`);
+      const yLabel = Math.abs(v) >= 10000
+        ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v)
+        : fmt(v, 2);
+      gridLines.push(`<line x1="${pad.l}" y1="${y.toFixed(2)}" x2="${W - pad.r}" y2="${y.toFixed(2)}" stroke="${T.grid}" />`);
+      gridLines.push(`<text x="${pad.l - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="${T.inkMuted}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(yLabel)}</text>`);
     }
 
     const xTicks = [];
     for (let i = 0; i <= 4; i += 1) {
       const v = xmin + (i / 4) * (xmax - xmin);
       const label = opts.xFmt ? opts.xFmt(v) : fmt(v, 2);
-      xTicks.push(`<text x="${px(v).toFixed(2)}" y="${H - 8}" text-anchor="middle" fill="#677183" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(label)}</text>`);
+      xTicks.push(`<text x="${px(v).toFixed(2)}" y="${H - 8}" text-anchor="middle" fill="${T.inkMuted}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(label)}</text>`);
     }
 
     let marker = "";
@@ -1201,8 +1418,8 @@
       const mx = px(opts.markerX);
       const my = py(opts.markerY);
       marker = `
-        <line x1="${mx.toFixed(2)}" y1="${pad.t}" x2="${mx.toFixed(2)}" y2="${H - pad.b}" stroke="rgba(255,255,255,0.18)" stroke-dasharray="4 4" />
-        <circle cx="${mx.toFixed(2)}" cy="${my.toFixed(2)}" r="4.5" fill="${opts.color}" stroke="#090c12" stroke-width="2" />
+        <line x1="${mx.toFixed(2)}" y1="${pad.t}" x2="${mx.toFixed(2)}" y2="${H - pad.b}" stroke="${T.zero}" stroke-dasharray="4 4" />
+        <circle cx="${mx.toFixed(2)}" cy="${my.toFixed(2)}" r="4.5" fill="${opts.color}" stroke="${T.markerBg}" stroke-width="2" />
       `;
     }
 
@@ -1228,6 +1445,7 @@
   }
 
   function drawCurve(svg, points, { height = 260, id = "curve", baseline = null, width = 560 } = {}) {
+    const T = readTokens();
     const sorted = [...points]
       .filter((p) => Number.isFinite(Number(p.tenor)) && Number.isFinite(Number(p.rate)))
       .sort((a, b) => a.tenor - b.tenor)
@@ -1266,36 +1484,36 @@
     for (let i = 0; i <= 4; i += 1) {
       const v = ymin + (i / 4) * (ymax - ymin);
       const y = py(v);
-      gridLines.push(`<line x1="${pad.l}" y1="${y.toFixed(2)}" x2="${W - pad.r}" y2="${y.toFixed(2)}" stroke="rgba(255,255,255,0.06)" />`);
-      gridLines.push(`<text x="${pad.l - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="#677183" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(v.toFixed(2))}%</text>`);
+      gridLines.push(`<line x1="${pad.l}" y1="${y.toFixed(2)}" x2="${W - pad.r}" y2="${y.toFixed(2)}" stroke="${T.grid}" />`);
+      gridLines.push(`<text x="${pad.l - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="${T.inkMuted}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(v.toFixed(2))}%</text>`);
     }
     const xTicks = [];
     for (let i = 0; i <= 4; i += 1) {
       const v = xmin + (i / 4) * (xmax - xmin);
-      xTicks.push(`<text x="${px(v).toFixed(2)}" y="${H - 8}" text-anchor="middle" fill="#677183" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(fmt(v, v < 1 ? 2 : 0))}y</text>`);
+      xTicks.push(`<text x="${px(v).toFixed(2)}" y="${H - 8}" text-anchor="middle" fill="${T.inkMuted}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(fmt(v, v < 1 ? 2 : 0))}y</text>`);
     }
 
     const path = sorted.map((p, i) => `${i === 0 ? "M" : "L"}${px(p.x).toFixed(2)} ${py(p.y).toFixed(2)}`).join(" ");
     const area = `${path} L ${px(sorted[sorted.length - 1].x).toFixed(2)} ${py(ymin).toFixed(2)} L ${px(sorted[0].x).toFixed(2)} ${py(ymin).toFixed(2)} Z`;
     const basePath = baseSorted.length >= 2
-      ? `<path d="${baseSorted.map((p, i) => `${i === 0 ? "M" : "L"}${px(p.x).toFixed(2)} ${py(p.y).toFixed(2)}`).join(" ")}" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4" />`
+      ? `<path d="${baseSorted.map((p, i) => `${i === 0 ? "M" : "L"}${px(p.x).toFixed(2)} ${py(p.y).toFixed(2)}`).join(" ")}" fill="none" stroke="${T.baseline}" stroke-width="1.5" stroke-dasharray="4 4" />`
       : "";
-    const dots = sorted.map((p) => `<circle cx="${px(p.x).toFixed(2)}" cy="${py(p.y).toFixed(2)}" r="3.4" fill="#10151f" stroke="#6ee7b7" stroke-width="1.7" />`).join("");
+    const dots = sorted.map((p) => `<circle cx="${px(p.x).toFixed(2)}" cy="${py(p.y).toFixed(2)}" r="3.4" fill="${T.panel}" stroke="${T.accent}" stroke-width="1.8" />`).join("");
 
     const gradId = `grad-curve-${id}`;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.innerHTML = `
       <defs>
         <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#34d399" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+          <stop offset="0%" stop-color="${T.accent}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${T.accent}" stop-opacity="0"/>
         </linearGradient>
       </defs>
       <g>${gridLines.join("")}</g>
       <g>${xTicks.join("")}</g>
       <path d="${area}" fill="url(#${gradId})" stroke="none"></path>
       ${basePath}
-      <path d="${path}" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+      <path d="${path}" fill="none" stroke="${T.accent}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
       <g>${dots}</g>
     `;
 
@@ -1309,9 +1527,10 @@
   }
 
   function drawScenarioBars(svg, cols) {
+    const T = readTokens();
     const W = 560;
     const H = 200;
-    const pad = { t: 18, r: 16, b: 28, l: 56 };
+    const pad = { t: 18, r: 16, b: 30, l: 56 };
     if (!cols.length) {
       svg.innerHTML = emptyChart("No scenarios");
       return;
@@ -1329,9 +1548,9 @@
 
     const grid = [ymin, 0, ymax].map((v) => {
       const y = py(v);
-      const stroke = v === 0 ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.06)";
+      const stroke = v === 0 ? T.zero : T.grid;
       return `<line x1="${pad.l}" y1="${y.toFixed(2)}" x2="${W - pad.r}" y2="${y.toFixed(2)}" stroke="${stroke}" />
-        <text x="${pad.l - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="#677183" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(fmt(v, 0))}</text>`;
+        <text x="${pad.l - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="${T.inkMuted}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(fmt(v, 0))}</text>`;
     });
 
     const bars = cols.map((c, idx) => {
@@ -1339,10 +1558,10 @@
       const cx = pad.l + slotW * (idx + 0.5);
       const yTop = d >= 0 ? py(d) : zeroY;
       const h = Math.max(2, Math.abs(py(d) - zeroY));
-      const fill = d > 0 ? "#34d399" : d < 0 ? "#fb7185" : "#64748b";
+      const fill = d > 0 ? T.pos : d < 0 ? T.neg : T.baseline;
       const shock = `${Number(c.shock_bp) > 0 ? "+" : ""}${fmt(c.shock_bp, 0)}`;
       return `<rect x="${(cx - barW / 2).toFixed(2)}" y="${yTop.toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" rx="4" fill="${fill}" fill-opacity="0.88" />
-        <text x="${cx.toFixed(2)}" y="${H - 8}" text-anchor="middle" fill="#677183" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(shock)}</text>`;
+        <text x="${cx.toFixed(2)}" y="${H - 8}" text-anchor="middle" fill="${T.inkMuted}" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">${escapeHtml(shock)}</text>`;
     });
 
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -1368,19 +1587,19 @@
     if (state.loading.portfolio) return;
     if (state.loaded.portfolio && !force) return;
     state.loading.portfolio = true;
-    $("#pf-body").innerHTML = `<tr><td colspan="8" class="table-empty">Pricing portfolio…</td></tr>`;
+    const count = activeBondsPool().length || 12;
+    $("#pf-body").innerHTML = `<tr><td colspan="8" class="table-empty">Pricing ${count} instruments via ${state.customBonds || state.curveDirty ? "/api/batch" : "/api/demo"}…</td></tr>`;
 
     try {
       const settlement = $("#f-settlement").value || state.sampleAsOf;
       let book;
       if (state.customBonds || state.curveDirty || state.curveKind === "par") {
-        const bonds = activeBondsPool();
         book = await api(
           "/api/batch",
           {
             method: "POST",
             body: JSON.stringify({
-              bonds,
+              bonds: activeBondsPool(),
               settlement,
               curve: activeCurvePayload(),
             }),
@@ -1424,7 +1643,36 @@
         </div>`
       )
       .join("");
+    renderPortfolioComposition(book);
     renderPortfolioTable();
+  }
+
+  function renderPortfolioComposition(book) {
+    const rows = book.rows || [];
+    const total = Number(book.market_value) || 0;
+    const bar = $("#pf-comp-bar");
+    const legend = $("#pf-comp-legend");
+    if (!bar || !legend) return;
+    if (!rows.length || total <= 0) {
+      bar.innerHTML = "";
+      legend.innerHTML = "";
+      return;
+    }
+    const buckets = new Map();
+    rows.forEach((r) => {
+      const key = r.rating || "NR";
+      buckets.set(key, (buckets.get(key) || 0) + (Number(r.market_value) || 0));
+    });
+    const sorted = Array.from(buckets.entries()).sort((a, b) => b[1] - a[1]);
+    bar.innerHTML = sorted
+      .map(([rating, mv], idx) => {
+        const pctShare = (mv / total) * 100;
+        return `<div class="comp-seg comp-seg-${idx % 4}" style="width:${pctShare.toFixed(2)}%" title="${escapeHtml(rating)}: ${pctShare.toFixed(1)}%"></div>`;
+      })
+      .join("");
+    legend.innerHTML = sorted
+      .map(([rating, mv]) => `<span>${escapeHtml(rating)} ${((mv / total) * 100).toFixed(1)}%</span>`)
+      .join("");
   }
 
   function renderPortfolioTable() {
@@ -1459,7 +1707,7 @@
     $("#pf-body").innerHTML = filtered
       .map((r) => {
         const weight = Math.max(0, Math.min(100, (Number(r.market_value) / total) * 100));
-        return `<tr data-isin="${escapeHtml(r.isin)}" tabindex="0" title="Click to inspect ${escapeHtml(r.isin)} in Console">
+        return `<tr data-isin="${escapeHtml(r.isin)}" tabindex="0" title="Inspect ${escapeHtml(r.isin)} in Console">
           <td>
             <span class="cell-primary">${escapeHtml(r.name || r.isin)}</span>
             <span class="cell-secondary">${escapeHtml(r.isin)}${r.issuer ? ` · ${escapeHtml(r.issuer)}` : ""}</span>
@@ -1557,19 +1805,34 @@
       if (Object.keys(obj).length) bonds.push(obj);
     }
 
+    const settlement = $("#f-settlement").value || state.sampleAsOf;
     try {
-      const settlement = $("#f-settlement").value || state.sampleAsOf;
       const book = await api("/api/batch", {
         method: "POST",
         body: JSON.stringify({ bonds, settlement, curve: activeCurvePayload() }),
       });
+      closeCsvModal();
+
+      if (state.customBonds) {
+        const ok = await confirmAction({
+          title: "Replace custom book",
+          summary: "Replace the active custom book in Portfolio and Scenarios with the newly priced CSV instruments.",
+          params: [
+            ["New instruments", `${book.count}`],
+            ["Market value", money(book.market_value)],
+            ["Settlement", settlement],
+          ],
+          actionLabel: "Replace book",
+        });
+        if (!ok) return;
+      }
+
       state.customBonds = bonds;
       state.portfolioBook = book;
       state.loaded.portfolio = true;
       state.loaded.scenarios = false;
       $("#btn-reset-book").classList.remove("hidden");
       renderPortfolio(book);
-      closeCsvModal();
       announceToast(`Priced ${book.count} custom instruments.`, "success");
     } catch (err) {
       errEl.textContent = err.message;
@@ -1584,8 +1847,9 @@
     if (state.loading.scenarios) return;
     if (state.loaded.scenarios && !force) return;
     state.loading.scenarios = true;
-    $("#sc-grid").innerHTML = `<div class="scenario-card"><div class="shock">Loading</div><div class="value">—</div><div class="delta delta-flat">Calculating…</div></div>`;
-    $("#sc-body").innerHTML = `<tr><td colspan="5" class="table-empty">Repricing book across shocks…</td></tr>`;
+    const nShocks = state.shocksBp.length;
+    $("#sc-grid").innerHTML = `<div class="scenario-card"><div class="shock">Repricing</div><div class="value">—</div><div class="delta delta-flat">Running ${nShocks} curve shocks…</div></div>`;
+    $("#sc-body").innerHTML = `<tr><td colspan="5" class="table-empty">Repricing book across ${nShocks} parallel shocks…</td></tr>`;
 
     try {
       const settlement = $("#f-settlement").value || state.sampleAsOf;
@@ -1614,6 +1878,7 @@
         data = await api(`/api/demo/scenarios?as_of=${encodeURIComponent(settlement)}`, {}, "scenarios");
       }
 
+      state.lastScenarios = data;
       renderScenarios(data);
       state.loaded.scenarios = true;
     } catch (err) {
@@ -1634,13 +1899,13 @@
       .map((c) => {
         const delta = Number(c.delta) || 0;
         const cls = delta > 0 ? "delta-pos" : delta < 0 ? "delta-neg" : "delta-flat";
-        const sign = delta > 0 ? "+" : "";
+        const prefix = delta > 0 ? "▲ +" : delta < 0 ? "▼ " : "";
         const shock = Number(c.shock_bp);
         const shockLabel = `${shock > 0 ? "+" : ""}${fmt(shock, 0)} bps`;
         return `<div class="scenario-card">
           <div class="shock">${escapeHtml(shockLabel)}</div>
           <div class="value">${escapeHtml(money(c.market_value))}</div>
-          <div class="delta ${cls}">${sign}${escapeHtml(money(delta))} (${sign}${fmt(c.delta_pct, 2)}%)</div>
+          <div class="delta ${cls}">${prefix}${escapeHtml(money(delta))} (${delta > 0 ? "+" : ""}${fmt(c.delta_pct, 2)}%)</div>
         </div>`;
       })
       .join("");
@@ -1649,13 +1914,13 @@
       .map((c) => {
         const delta = Number(c.delta) || 0;
         const cls = delta > 0 ? "delta-pos" : delta < 0 ? "delta-neg" : "delta-flat";
-        const sign = delta > 0 ? "+" : "";
+        const prefix = delta > 0 ? "▲ +" : delta < 0 ? "▼ " : "";
         const shock = Number(c.shock_bp);
         return `<tr>
           <td><span class="cell-primary">${shock > 0 ? "+" : ""}${fmt(shock, 0)} bps</span></td>
           <td class="num">${money(c.market_value)}</td>
-          <td class="num"><span class="${cls}">${sign}${money(delta)}</span></td>
-          <td class="num"><span class="${cls}">${sign}${fmt(c.delta_pct, 3)}%</span></td>
+          <td class="num"><span class="${cls}">${prefix}${money(delta)}</span></td>
+          <td class="num"><span class="${cls}">${delta > 0 ? "+" : ""}${fmt(c.delta_pct, 3)}%</span></td>
           <td class="num">${pct(c.weighted_ytm, 3)}</td>
         </tr>`;
       })
@@ -1763,7 +2028,20 @@
     if (active) setText("#topbar-curve-label", `Custom ${state.curveKind} curve`);
   }
 
-  async function resetCurve() {
+  async function resetCurve({ confirm = false } = {}) {
+    if (confirm && (state.curveDirty || state.curveKind === "par")) {
+      const ok = await confirmAction({
+        title: "Restore benchmark zero curve",
+        summary: "Discard local pillar edits and reset Console, Portfolio, and Scenarios to the shipped INR Benchmark curve.",
+        params: [
+          ["Active mode", state.curveKind.toUpperCase()],
+          ["Target curve", `INR Benchmark (${state.benchmarkCurve.length} zero pillars)`],
+        ],
+        actionLabel: "Restore benchmark",
+      });
+      if (!ok) return;
+    }
+
     state.curve = state.benchmarkCurve.map((p) => ({ ...p }));
     state.resolvedZeroCurve = state.benchmarkCurve.map((p) => ({ ...p }));
     state.curveKind = "zero";
@@ -1825,11 +2103,12 @@
             reference_quantity: refQty,
             elasticity,
             model: state.demandModel,
-            price: quotePrice,
+            price: Number.isFinite(quotePrice) && quotePrice > 0 ? quotePrice : refPrice,
           }),
         },
         "demand"
       );
+      state.lastDemand = data;
       state.loaded.elasticity = true;
       renderDemand(data);
       if (!silent) announceToast("Demand impact updated.", "success");
@@ -1842,6 +2121,7 @@
   }
 
   function renderDemand(data) {
+    const T = readTokens();
     setText("#el-optimal-badge", `Optimal ${fmt(data.optimal_price, 2)}`);
     const cur = data.current || {};
     const imp = data.impact || {};
@@ -1867,7 +2147,7 @@
       x: (p) => Number(p.price),
       y: (p) => Number(p.revenue),
       height: 250,
-      color: "#34d399",
+      color: T.accent,
       markerX: Number(data.optimal_price),
       markerY: curve.reduce(
         (best, p) => (Math.abs(p.price - data.optimal_price) < Math.abs(best.price - data.optimal_price) ? p : best),
@@ -1932,7 +2212,7 @@
       (ep, idx) => `<div class="api-item">
         <span class="api-method">${escapeHtml(ep.method)}</span>
         <span class="api-path">${escapeHtml(ep.path)}</span>
-        <button class="btn btn-secondary btn-xs" type="button" data-try-idx="${idx}">Try</button>
+        <button class="btn btn-secondary btn-xs" type="button" data-try-idx="${idx}" aria-label="Try ${escapeHtml(ep.method)} ${escapeHtml(ep.path)}">Try</button>
         <span class="api-desc">${escapeHtml(ep.desc)}</span>
       </div>`
     ).join("");
@@ -1949,23 +2229,37 @@
     const ep = ENDPOINTS[idx];
     if (!ep) return;
     setText("#doc-inspector-title", `${ep.method} ${ep.path}`);
-    $("#doc-response-box").textContent = "Executing request…";
+    $("#doc-response-box").textContent = `Sending ${ep.method} ${ep.path}…`;
     const origin = location.origin;
 
     try {
       let result;
       if (ep.method === "GET") {
         state.activeCurl = `curl -s ${origin}${ep.path}`;
+        state.docRequestText = "// GET request — no JSON body required";
         result = await api(ep.path);
       } else {
         const body = ep.body();
         const jsonBody = JSON.stringify(body);
+        state.docRequestText = JSON.stringify(body, null, 2);
         state.activeCurl = `curl -s -X POST ${origin}${ep.path} -H "Content-Type: application/json" -d '${jsonBody}'`;
         result = await api(ep.path, { method: "POST", body: jsonBody });
       }
-      $("#doc-response-box").textContent = JSON.stringify(result, null, 2);
+      state.docResponseText = JSON.stringify(result, null, 2);
+      renderDocInspector();
     } catch (err) {
-      $("#doc-response-box").textContent = `Error: ${err.message}`;
+      state.docResponseText = `Error: ${err.message}`;
+      renderDocInspector();
+    }
+  }
+
+  function renderDocInspector() {
+    const box = $("#doc-response-box");
+    if (!box) return;
+    if (state.docTab === "request") {
+      box.textContent = state.docRequestText || "Select an endpoint to view its request payload.";
+    } else {
+      box.textContent = state.docResponseText || 'Click "Try" on any endpoint to execute a live request.';
     }
   }
 
