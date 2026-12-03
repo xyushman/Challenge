@@ -2,7 +2,7 @@ Submission Header: Problem 1 – High-Precision Bond Pricing Engine
 Candidate Name: [Full Name]
 Institution & Roll Identifier: [College Name | Roll Number]
 GitHub Repository Link: https://github.com/xyushman/Challenge
-Target Commit Hash: [TARGET_SHA]
+Target Commit Hash: 2a5d7768a14e66111b0bf19f62d4c1f7f5d05634
 
 ## 1. Problem Definition
 
