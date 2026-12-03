@@ -13,6 +13,7 @@ import {
   Sun,
 } from "lucide-react";
 import { CurveSparkline } from "@/components/landing/LandingPage";
+import { SelectMenu } from "@/components/ui/select-menu";
 import emblemDark from "@/assets/logo-emblem-dark.png";
 import emblemLight from "@/assets/logo-emblem-light.png";
 import wordmarkDark from "@/assets/logo-wordmark-dark.png";
@@ -123,6 +124,14 @@ export default function YubiDashboard({
       `${r.isin} ${r.name ?? ""} ${r.issuer ?? ""} ${r.rating ?? ""}`.toLowerCase().includes(q)
     );
   }, [book, pfQuery]);
+
+  const sampleOptions = useMemo(() => {
+    const list = samples.map((s) => ({ value: s.isin, label: s.name || s.isin }));
+    if (!list.some((option) => option.value === bond.isin)) {
+      list.unshift({ value: bond.isin, label: bond.name || bond.isin });
+    }
+    return list;
+  }, [samples, bond.isin, bond.name]);
 
   const glassPane = dark
     ? "bg-white/[0.055] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.085),0_24px_48px_-30px_rgba(0,0,0,0.72)] backdrop-blur-md"
@@ -409,24 +418,21 @@ export default function YubiDashboard({
                   <div className="text-[11px] font-semibold uppercase tracking-wider opacity-60">Term sheet</div>
                   <h2 className="text-base font-semibold">Instrument</h2>
                 </div>
-                <select
+                <SelectMenu
                   aria-label="Load sample bond"
-                  className="h-8 max-w-[180px] rounded-full bg-white/75 px-3 text-xs font-semibold text-[#14202a] shadow-[inset_0_0_0_1px_rgba(20,32,42,0.14)] dark:bg-white/10 dark:text-[#e8eef1]"
+                  compact
+                  dark={dark}
+                  className="max-w-[180px]"
                   value={bond.isin}
-                  onChange={(e) => {
-                    const found = samples.find((s) => s.isin === e.target.value);
+                  options={sampleOptions}
+                  onChange={(isin) => {
+                    const found = samples.find((s) => s.isin === isin);
                     if (found) {
                       setBond(found);
                       runPrice(found);
                     }
                   }}
-                >
-                  {samples.map((s) => (
-                    <option key={s.isin} value={s.isin}>
-                      {s.name || s.isin}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div className="grid gap-3">
@@ -473,33 +479,31 @@ export default function YubiDashboard({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  <label className="grid gap-1 text-xs">
+                  <div className="grid gap-1 text-xs">
                     <span className="font-semibold opacity-70">Day count</span>
-                    <select
-                      className={glassInput}
+                    <SelectMenu
+                      aria-label="Day count convention"
+                      dark={dark}
                       value={bond.day_count}
-                      onChange={(e) => setBond({ ...bond, day_count: e.target.value })}
-                    >
-                      {(meta?.day_counts ?? [bond.day_count]).map((dc) => (
-                        <option key={dc} value={dc}>
-                          {dc}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-xs">
+                      options={(meta?.day_counts ?? [bond.day_count]).map((dc) => ({ value: dc, label: dc }))}
+                      onChange={(day_count) => setBond({ ...bond, day_count })}
+                    />
+                  </div>
+                  <div className="grid gap-1 text-xs">
                     <span className="font-semibold opacity-70">Frequency</span>
-                    <select
-                      className={glassInput}
-                      value={bond.frequency}
-                      onChange={(e) => setBond({ ...bond, frequency: Number(e.target.value) })}
-                    >
-                      <option value={1}>Annual</option>
-                      <option value={2}>Semi-annual</option>
-                      <option value={4}>Quarterly</option>
-                      <option value={12}>Monthly</option>
-                    </select>
-                  </label>
+                    <SelectMenu
+                      aria-label="Coupon frequency"
+                      dark={dark}
+                      value={String(bond.frequency)}
+                      options={[
+                        { value: "1", label: "Annual" },
+                        { value: "2", label: "Semi-annual" },
+                        { value: "4", label: "Quarterly" },
+                        { value: "12", label: "Monthly" },
+                      ]}
+                      onChange={(frequency) => setBond({ ...bond, frequency: Number(frequency) })}
+                    />
+                  </div>
                 </div>
 
                 <div className="pt-1">
