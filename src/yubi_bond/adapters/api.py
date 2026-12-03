@@ -36,6 +36,7 @@ from .schemas import (
 )
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+FRONTEND_DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
 _STARTED_AT = time.time()
 _COUNTER_LOCK = Lock()
 _COUNTER = {"priced": 0}
@@ -49,6 +50,8 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
+if (FRONTEND_DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -304,13 +307,23 @@ def demo_scenarios(as_of: date | None = None) -> dict[str, object]:
 
 
 # ---------------------------------------------------------------------------
-# Static console
+# Static console (React build when present, otherwise vanilla fallback)
 # ---------------------------------------------------------------------------
+def _spa_index() -> Path:
+    dist_index = FRONTEND_DIST / "index.html"
+    return dist_index if dist_index.exists() else WEB_DIR / "index.html"
+
+
 @app.get("/", include_in_schema=False)
+@app.get("/dashboard", include_in_schema=False)
+@app.get("/console", include_in_schema=False)
+@app.get("/portfolio", include_in_schema=False)
+@app.get("/scenarios", include_in_schema=False)
 def index() -> FileResponse:
-    return FileResponse(WEB_DIR / "index.html")
+    return FileResponse(_spa_index())
 
 
 @app.get("/favicon.svg", include_in_schema=False)
 def favicon() -> FileResponse:
-    return FileResponse(WEB_DIR / "favicon.svg")
+    dist_fav = FRONTEND_DIST / "favicon.svg"
+    return FileResponse(dist_fav if dist_fav.exists() else WEB_DIR / "favicon.svg")
