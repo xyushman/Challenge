@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Yubi Bond Engine — Pricing Console</title>
+  <meta name="description" content="Deterministic, high-throughput fixed-income pricing." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <div class="app">
+    <!-- ------------------------------------------------------------------ -->
+    <!-- Rail                                                               -->
+    <!-- ------------------------------------------------------------------ -->
+    <aside class="rail">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M7 5l5 6 5-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 11v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">YUBI</span>
+          <span class="brand-sub">Bond Engine</span>
+        </div>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-item is-active" data-view="console">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="14" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/></svg>
+          <span>Console</span>
+        </button>
+        <button class="nav-item" data-view="portfolio">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 7l9-4 9 4-9 4-9-4z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          <span>Portfolio</span>
+        </button>
+        <button class="nav-item" data-view="scenarios">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 15l4-6 4 4 4-8 6 10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Scenarios</span>
+        </button>
+        <button class="nav-item" data-view="curve">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 20V4M3 20h18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M6 16c3-1 4-7 7-7s4 4 8 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span>Curve Lab</span>
+        </button>
+        <button class="nav-item" data-view="docs">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h9l5 5v11a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 4v5h5" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          <span>API Docs</span>
+        </button>
+      </nav>
+
+      <div class="rail-foot">
+        <div class="status">
+          <span class="pulse"></span>
+          <div>
+            <div class="status-title">Engine online</div>
+            <div class="status-sub" id="engine-meta">v1.0.0</div>
+          </div>
+        </div>
+        <a class="rail-link" href="/api/docs" target="_blank" rel="noreferrer">
+          OpenAPI
+          <svg viewBox="0 0 24 24" fill="none"><path d="M7 17L17 7M9 7h8v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </aside>
+
+    <!-- ------------------------------------------------------------------ -->
+    <!-- Main                                                               -->
+    <!-- ------------------------------------------------------------------ -->
+    <main class="main">
+      <header class="topbar">
+        <div class="crumbs">
+          <span>Fixed Income</span>
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <strong id="view-title">Console</strong>
+        </div>
+        <div class="topbar-actions">
+          <label class="field-inline">
+            <span>Settlement</span>
+            <input type="date" id="f-settlement" />
+          </label>
+          <button class="btn ghost" id="btn-demo">Sample book</button>
+          <button class="btn primary" id="btn-run">
+            Run valuation
+            <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ============================ CONSOLE ============================ -->
+      <section class="view" id="view-console">
+        <div class="kpis" id="kpis">
+          <div class="kpi skeleton"></div><div class="kpi skeleton"></div><div class="kpi skeleton"></div>
+          <div class="kpi skeleton"></div><div class="kpi skeleton"></div>
+        </div>
+
+        <div class="grid-12">
+          <!-- Instrument -->
+          <div class="panel span-5">
+            <div class="panel-head">
+              <div>
+                <h2>Instrument</h2>
+                <p>Term sheet &amp; market conventions</p>
+              </div>
+              <span class="tag" id="bond-tag">Vanilla</span>
+            </div>
+
+            <form class="form" id="bond-form" autocomplete="off">
+              <div class="row-2">
+                <label class="field"><span>ISIN</span><input id="f-isin" required /></label>
+                <label class="field"><span>Rating</span><input id="f-rating" placeholder="AAA" /></label>
+              </div>
+              <label class="field"><span>Name</span><input id="f-name" placeholder="Instrument name" /></label>
+              <div class="row-2">
+                <label class="field"><span>Issuer</span><input id="f-issuer" placeholder="Issuer" /></label>
+                <label class="field"><span>Currency</span>
+                  <select id="f-currency">
+                    <option>INR</option><option>USD</option><option>EUR</option><option>GBP</option><option>JPY</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="row-3">
+                <label class="field"><span>Coupon %</span><input id="f-coupon" type="number" step="0.01" min="0" max="99" /></label>
+                <label class="field"><span>Frequency</span>
+                  <select id="f-frequency">
+                    <option value="1">Annual</option>
+                    <option value="2" selected>Semi-annual</option>
+                    <option value="4">Quarterly</option>
+                    <option value="12">Monthly</option>
+                  </select>
+                </label>
+                <label class="field"><span>Face</span><input id="f-face" type="number" step="1" min="1" value="100" /></label>
+              </div>
+
+              <div class="row-2">
+                <label class="field"><span>Issue date</span><input id="f-issue" type="date" required /></label>
+                <label class="field"><span>Maturity</span><input id="f-maturity" type="date" required /></label>
+              </div>
+
+              <div class="row-2">
+                <label class="field"><span>Day count</span><select id="f-daycount"></select></label>
+                <label class="field"><span>Calendar</span><select id="f-calendar"></select></label>
+              </div>
+
+              <div class="row-2">
+                <label class="field"><span>Business day</span><select id="f-bdc"></select></label>
+                <label class="field"><span>Settlement lag</span>
+                  <select id="f-lag"><option value="0">T+0</option><option value="1" selected>T+1</option><option value="2">T+2</option></select>
+                </label>
+              </div>
+
+              <label class="check">
+                <input type="checkbox" id="f-eom" />
+                <span>End-of-month rule</span>
+              </label>
+
+              <div class="divider"></div>
+
+              <div class="source">
+                <span class="source-label">Price from</span>
+                <div class="segmented" id="source-seg">
+                  <button type="button" class="seg is-active" data-source="curve">Curve</button>
+                  <button type="button" class="seg" data-source="yield">Yield</button>
+                  <button type="button" class="seg" data-source="price">Market price</button>
+                </div>
+              </div>
+              <div class="row-2 source-inputs">
+                <label class="field hidden" id="wrap-yield"><span>Yield %</span><input id="f-yield" type="number" step="0.001" value="7.15" /></label>
+                <label class="field hidden" id="wrap-price"><span>Clean price</span><input id="f-price" type="number" step="0.001" value="99.50" /></label>
+              </div>
+
+              <button class="btn primary block" type="submit" id="btn-price">
+                Price instrument
+                <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </form>
+          </div>
+
+          <!-- Valuation -->
+          <div class="panel span-7 hero-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Valuation</h2>
+                <p id="val-sub">Marked on the benchmark curve</p>
+              </div>
+              <span class="tag accent" id="val-mode">CURVE</span>
+            </div>
+
+            <div class="hero">
+              <div class="hero-main">
+                <div class="hero-label">Clean price</div>
+                <div class="hero-value" id="hero-price">—</div>
+                <div class="hero-meta"><span id="hero-dirty">dirty —</span><span id="hero-accrued">accrued —</span></div>
+              </div>
+              <div class="hero-chart">
+                <svg id="chart-sensitivity" viewBox="0 0 520 200" preserveAspectRatio="none"></svg>
+                <div class="chart-caption">Clean price vs. yield</div>
+              </div>
+            </div>
+
+            <div class="metrics" id="metrics"></div>
+          </div>
+        </div>
+
+        <div class="grid-12">
+          <div class="panel span-7">
+            <div class="panel-head">
+              <div><h2>Cash-flow schedule</h2><p>Discounted flows on the analytics grid</p></div>
+              <span class="tag" id="cf-count">—</span>
+            </div>
+            <div class="table-wrap">
+              <table class="table" id="cf-table">
+                <thead>
+                  <tr><th>Date</th><th class="num">Coupon</th><th class="num">Principal</th><th class="num">DF</th><th class="num">PV</th><th class="bar-col">Weight</th></tr>
+                </thead>
+                <tbody id="cf-body">
+                  <tr><td colspan="6" class="empty">Price an instrument to build its schedule.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel span-5">
+            <div class="panel-head">
+              <div><h2>Zero curve</h2><p id="curve-sub">INR benchmark</p></div>
+              <span class="tag" id="curve-tag">—</span>
+            </div>
+            <svg class="curve-svg" id="chart-curve" viewBox="0 0 420 220" preserveAspectRatio="none"></svg>
+            <div class="legend"><span class="dot-lime"></span> Zero rate <span class="legend-sep"></span> <span class="dot-violet"></span> Pillars</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================== PORTFOLIO =========================== -->
+      <section class="view hidden" id="view-portfolio">
+        <div class="kpis" id="pf-kpis"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <div><h2>Sample book</h2><p>Priced end-to-end through the same engine</p></div>
+            <span class="tag" id="pf-count">—</span>
+          </div>
+          <div class="table-wrap tall">
+            <table class="table">
+              <thead>
+                <tr><th>Instrument</th><th>Rating</th><th class="num">Clean</th><th class="num">YTM</th><th class="num">Mod. dur</th><th class="num">DV01</th><th class="num">MV</th><th class="num">Weight</th></tr>
+              </thead>
+              <tbody id="pf-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================== SCENARIOS =========================== -->
+      <section class="view hidden" id="view-scenarios">
+        <div class="panel">
+          <div class="panel-head">
+            <div><h2>Parallel shock ladder</h2><p>Book market value under simultaneous zero-curve shifts</p></div>
+            <span class="tag" id="sc-base">—</span>
+          </div>
+          <div class="sc-grid" id="sc-grid"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h2>Shock table</h2><p>Delta and percentage impact per scenario</p></div></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Shock</th><th class="num">Market value</th><th class="num">Delta</th><th class="num">Delta %</th><th class="num">Weighted YTM</th></tr></thead>
+              <tbody id="sc-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ CURVE ============================= -->
+      <section class="view hidden" id="view-curve">
+        <div class="grid-12">
+          <div class="panel span-5">
+            <div class="panel-head"><div><h2>Pillars</h2><p>Edit zero rates and reprice</p></div></div>
+            <div id="curve-editor" class="curve-editor"></div>
+            <button class="btn primary block" id="btn-apply-curve">Apply curve</button>
+          </div>
+          <div class="panel span-7">
+            <div class="panel-head"><div><h2>Zero curve</h2><p>Tenor vs. rate</p></div><span class="tag" id="cv-tag">—</span></div>
+            <svg class="curve-svg tall" id="chart-curve-big" viewBox="0 0 520 300" preserveAspectRatio="none"></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= DOCS ============================= -->
+      <section class="view hidden" id="view-docs">
+        <div class="grid-12">
+          <div class="panel span-7">
+            <div class="panel-head"><div><h2>Endpoints</h2><p>Same contract the console consumes</p></div></div>
+            <div class="api-list" id="api-list"></div>
+          </div>
+          <div class="panel span-5">
+            <div class="panel-head"><div><h2>Conventions</h2><p>Supported by the domain core</p></div></div>
+            <div class="chips" id="convention-chips"></div>
+            <div class="divider"></div>
+            <p class="muted-note">Every price is deterministic: identical inputs produce byte-identical output, independent of worker count.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
