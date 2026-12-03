@@ -34,7 +34,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 yubi_bond = ["py.typed"]
-"yubi_bond.web" = ["*.html", "*.css", "*.js", "*.svg"]
+"yubi_bond.web" = ["*.html", "*.css", "*.js", "*.svg", "*.png"]
 
 # --------------------------------------------------------------------------
 # Ruff
