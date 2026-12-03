@@ -307,30 +307,30 @@ export default function YubiDashboard({
       {/* Main container */}
       <div className="mx-auto max-w-[100rem] px-4 pb-24 pt-5 sm:px-6 lg:pb-12 lg:pl-[104px] lg:pr-8">
         {/* Top bar */}
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <button
             type="button"
             onClick={onBackLanding}
             aria-label="Back to Yubi Bond Engine home"
-            className="flex items-center gap-3 text-left"
+            className="flex min-w-0 max-w-full items-center gap-2 text-left sm:gap-3"
           >
             <img
               src={dark ? emblemDark : emblemLight}
               alt=""
               aria-hidden="true"
               draggable={false}
-              className="h-9 w-auto shrink-0 select-none"
+              className="h-8 w-auto shrink-0 select-none sm:h-9"
             />
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col items-start gap-1 sm:gap-1.5">
               <img
                 src={dark ? wordmarkDark : wordmarkLight}
                 alt=""
                 aria-hidden="true"
                 draggable={false}
-                className="h-5 w-auto select-none"
+                className="h-[18px] w-auto shrink-0 select-none sm:h-[22px]"
               />
-              <div className="text-[11px] leading-tight opacity-65">
-                Bond Engine · Fixed income workspace · INR benchmark
+              <div className="hidden truncate text-[11px] leading-none tracking-[0.01em] opacity-60 sm:block">
+                Fixed income workspace · INR benchmark
               </div>
             </div>
           </button>
@@ -358,16 +358,19 @@ export default function YubiDashboard({
             })}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="inline-flex h-9 items-center gap-2 rounded-full bg-[#a7e1ca] px-3.5 text-xs font-semibold text-[#14202a]">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#1b5e4a]" />
-              <span>Engine live</span>
+          <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
+            <div
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-[#a7e1ca] px-1.5 text-xs font-semibold text-[#14202a] sm:px-3.5"
+              title="Engine live"
+            >
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#1b5e4a]" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Engine live</span>
             </div>
             <button
               type="button"
               onClick={() => runPrice(bond)}
               disabled={pricingBusy}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition sm:px-4 ${
                 dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
               }`}
             >
