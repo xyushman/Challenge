@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#14284f">
   <title>Yubi Bond Engine — Fixed-income pricing infrastructure</title>
   <meta name="description" content="Deterministic fixed-income pricing, risk analytics, curve bootstrapping, and portfolio scenarios.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -17,14 +18,9 @@
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-top">
         <a class="brand" href="#overview" data-view="overview" aria-label="Yubi Bond Engine overview">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
-              <path d="M6 5l6 7 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M12 12v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-            </svg>
-          </span>
-          <span class="brand-copy">
-            <span class="brand-name">Yubi</span>
+          <span class="brand-lockup">
+            <img class="brand-logo" data-logo="light" src="/static/logo-wordmark-light.png" alt="" width="560" height="85">
+            <img class="brand-logo" data-logo="dark" src="/static/logo-wordmark-dark.png" alt="" width="560" height="85">
             <span class="brand-sub">Fixed Income Core</span>
           </span>
         </a>
@@ -110,14 +106,9 @@
       <header class="landing-nav" id="landing-nav" aria-label="Landing navigation">
         <div class="landing-nav-inner">
           <a class="brand brand-inline" href="#overview" data-view="overview" aria-label="Yubi Bond Engine home">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
-                <path d="M6 5l6 7 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M12 12v7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-              </svg>
-            </span>
-            <span class="brand-copy">
-              <span class="brand-name">Yubi</span>
+            <span class="brand-lockup">
+              <img class="brand-logo" data-logo="light" src="/static/logo-wordmark-light.png" alt="" width="560" height="85">
+              <img class="brand-logo" data-logo="dark" src="/static/logo-wordmark-dark.png" alt="" width="560" height="85">
               <span class="brand-sub">Bond Engine</span>
             </span>
           </a>
@@ -1077,7 +1068,10 @@
     <div class="mobile-nav-backdrop" id="mobile-nav-backdrop"></div>
     <div class="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Navigation menu">
       <div class="mobile-nav-head">
-        <span class="brand-name">Yubi</span>
+        <span class="brand-lockup brand-lockup-sm">
+          <img class="brand-logo" data-logo="light" src="/static/logo-wordmark-light.png" alt="Yubi Bond" width="560" height="85">
+          <img class="brand-logo" data-logo="dark" src="/static/logo-wordmark-dark.png" alt="" aria-hidden="true" width="560" height="85">
+        </span>
         <button class="icon-btn" id="mobile-nav-close" type="button" aria-label="Close navigation menu">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6l-12 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>

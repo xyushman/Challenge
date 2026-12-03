@@ -294,16 +294,13 @@ code {
   padding: 4px 8px; margin-bottom: 16px;
   text-decoration: none; border-radius: var(--radius-sm);
 }
-.brand-mark {
-  width: 32px; height: 32px; display: grid; place-items: center;
-  border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--accent-primary);
-  border: 1px solid var(--accent-border);
-}
-.brand-copy { display: flex; flex-direction: column; line-height: 1.15; }
-.brand-name { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; }
-.brand-sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+.brand-lockup { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.1; }
+.brand-logo { display: block; height: 20px; width: auto; }
+.brand-logo[data-logo="dark"] { display: none; }
+html[data-theme="dark"] .brand-logo[data-logo="light"] { display: none; }
+html[data-theme="dark"] .brand-logo[data-logo="dark"] { display: block; }
+.brand-lockup-sm .brand-logo { height: 18px; }
+.brand-sub { font-size: 11px; color: var(--ink-muted); margin-top: 0; }
 
 .cmd-trigger {
   width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;

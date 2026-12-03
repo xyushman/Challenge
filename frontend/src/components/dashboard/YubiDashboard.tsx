@@ -13,6 +13,10 @@ import {
   Sun,
 } from "lucide-react";
 import { CurveSparkline } from "@/components/landing/LandingPage";
+import emblemDark from "@/assets/logo-emblem-dark.png";
+import emblemLight from "@/assets/logo-emblem-light.png";
+import wordmarkDark from "@/assets/logo-wordmark-dark.png";
+import wordmarkLight from "@/assets/logo-wordmark-light.png";
 import { apiFetch } from "@/lib/api";
 import {
   DEFAULT_BOND,
@@ -304,20 +308,30 @@ export default function YubiDashboard({
       <div className="mx-auto max-w-[100rem] px-4 pb-24 pt-5 sm:px-6 lg:pb-12 lg:pl-[104px] lg:pr-8">
         {/* Top bar */}
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <button type="button" onClick={onBackLanding} className="flex items-center gap-3 text-left">
-            <span
-              className={`grid h-10 w-10 place-items-center rounded-[13px] ${
-                dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
-              }`}
-            >
-              <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5">
-                <path d="M6 5l6 7 6-7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M12 12v7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-              </svg>
-            </span>
-            <div>
-              <div className="text-[17px] font-bold tracking-tight">Yubi Bond Engine</div>
-              <div className="text-xs opacity-65">Fixed income workspace · INR benchmark</div>
+          <button
+            type="button"
+            onClick={onBackLanding}
+            aria-label="Back to Yubi Bond Engine home"
+            className="flex items-center gap-3 text-left"
+          >
+            <img
+              src={dark ? emblemDark : emblemLight}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="h-9 w-auto shrink-0 select-none"
+            />
+            <div className="flex flex-col gap-1">
+              <img
+                src={dark ? wordmarkDark : wordmarkLight}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="h-5 w-auto select-none"
+              />
+              <div className="text-[11px] leading-tight opacity-65">
+                Bond Engine · Fixed income workspace · INR benchmark
+              </div>
             </div>
           </button>
 

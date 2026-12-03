@@ -12,6 +12,10 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { GooeyButton } from "@/components/ui/gooey-button";
+import emblemDark from "@/assets/logo-emblem-dark.png";
+import emblemLight from "@/assets/logo-emblem-light.png";
+import wordmarkDark from "@/assets/logo-wordmark-dark.png";
+import wordmarkLight from "@/assets/logo-wordmark-light.png";
 import { apiFetch } from "@/lib/api";
 import {
   DEFAULT_BOND,
@@ -314,19 +318,20 @@ export default function LandingPage({ theme, onToggleTheme, onOpenDashboard }: L
               e.preventDefault();
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="flex items-center justify-self-center gap-2.5"
+            className="flex items-center justify-self-center"
           >
-            <span
-              className={`grid h-9 w-9 place-items-center rounded-[12px] ${
-                dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
-              }`}
-            >
-              <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4">
-                <path d="M6 5l6 7 6-7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="M12 12v7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-              </svg>
-            </span>
-            <span className="text-[22px] font-bold tracking-[-0.03em]">Yubi</span>
+            <img
+              src={dark ? wordmarkDark : wordmarkLight}
+              alt="Yubi Bond"
+              draggable={false}
+              className="hidden h-6 w-auto select-none sm:block"
+            />
+            <img
+              src={dark ? emblemDark : emblemLight}
+              alt="Yubi Bond"
+              draggable={false}
+              className="h-8 w-auto select-none sm:hidden"
+            />
           </a>
 
           {/* Right controls */}
