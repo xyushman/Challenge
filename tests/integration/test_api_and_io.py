@@ -170,6 +170,50 @@ def test_console_is_served(client: TestClient) -> None:
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
+@pytest.mark.parametrize("path", ["/dashboard", "/portfolio", "/scenarios", "/console"])
+def test_client_side_routes_serve_the_console(client: TestClient, path: str) -> None:
+    response = client.get(path, headers={"Accept": "text/html"})
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+
+
+def test_api_responses_are_not_cached(client: TestClient) -> None:
+    response = client.get("/api/health")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-request-id"]
+
+
+def test_request_id_is_echoed_only_when_well_formed(client: TestClient) -> None:
+    accepted = client.get("/api/health", headers={"X-Request-ID": "checkout-42"})
+    assert accepted.headers["x-request-id"] == "checkout-42"
+
+    rejected = client.get("/api/health", headers={"X-Request-ID": "bad id; drop table"})
+    assert rejected.headers["x-request-id"] != "bad id; drop table"
+    assert len(rejected.headers["x-request-id"]) == 32
+
+
+def test_https_requests_get_hsts(client: TestClient) -> None:
+    response = client.get("/api/health", headers={"X-Forwarded-Proto": "https"})
+    assert "max-age=" in response.headers["strict-transport-security"]
+
+
+def test_unknown_api_paths_stay_json(client: TestClient) -> None:
+    response = client.get("/api/does-not-exist")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+    assert "text/html" not in response.headers["content-type"]
+
+
+def test_oversized_bodies_are_rejected_before_parsing(client: TestClient) -> None:
+    response = client.post(
+        "/api/price",
+        content=b"x" * 5_000_001,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
 def test_settlement_and_curve_and_demo_instruments(client: TestClient) -> None:
     settled = client.post(
         "/api/settlement",

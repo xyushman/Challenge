@@ -45,15 +45,15 @@ cov:
 	$(PY) -m pytest --cov=src/yubi_bond --cov-report=term-missing --cov-report=html
 
 lint:
-	$(PY) -m ruff check src tests
-	$(PY) -m ruff format --check src tests
+	$(PY) -m ruff check src tests index.py
+	$(PY) -m ruff format --check src tests index.py
 
 type:
-	$(PY) -m mypy src
+	$(PY) -m mypy src index.py
 
 fmt:
-	$(PY) -m ruff check --fix src tests
-	$(PY) -m ruff format src tests
+	$(PY) -m ruff check --fix src tests index.py
+	$(PY) -m ruff format src tests index.py
 
 bench:
 	$(PY) -m yubi_bond bench --count 50000

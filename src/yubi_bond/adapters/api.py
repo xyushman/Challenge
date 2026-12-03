@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import logging
+import re
 import time
+import uuid
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
@@ -11,8 +14,10 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 
 from .. import __version__
 from ..app.service import curve_from_payload, service
@@ -36,10 +41,26 @@ from .schemas import (
 )
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
-FRONTEND_DIST = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+FRONTEND_DIST = settings.frontend_dist
 _STARTED_AT = time.time()
 _COUNTER_LOCK = Lock()
 _COUNTER = {"priced": 0}
+_LOGGER = logging.getLogger("yubi_bond.api")
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_CSP = (
+    "default-src 'self'; "
+    "base-uri 'self'; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "form-action 'self'; "
+    # Swagger UI at /api/docs is loaded from jsDelivr and boots with an inline
+    # script; the SPA itself only needs same-origin assets and inline styles.
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "img-src 'self' data: https://fastapi.tiangolo.com; "
+    "font-src 'self' data:; "
+    "connect-src 'self'"
+)
 
 app = FastAPI(
     title="Yubi Bond Engine",
@@ -50,19 +71,110 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
-if (FRONTEND_DIST / "assets").exists():
-    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
-if WEB_DIR.exists():
-    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+        max_age=86400,
+    )
 
 
-@app.middleware("http")
-async def _security_headers(request: Request, call_next: Any) -> Response:
-    response: Response = await call_next(request)
+def _problem(
+    status_code: int,
+    code: str,
+    message: str,
+    request_id: str | None = None,
+) -> JSONResponse:
+    error: dict[str, object] = {"code": code, "message": message}
+    if request_id:
+        error["request_id"] = request_id
+    return JSONResponse(status_code=status_code, content={"error": error})
+
+
+def _finalize(
+    response: Response,
+    request_id: str,
+    path: str,
+    forwarded_proto: str,
+) -> Response:
+    """Attach the headers every response must carry, including early rejects."""
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+    )
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+    response.headers.setdefault("Content-Security-Policy", _CSP)
+    response.headers.setdefault("X-Request-ID", request_id)
+
+    if forwarded_proto == "https":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload"
+        )
+
+    if path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    elif path.startswith("/assets/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    elif response.headers.get("content-type", "").startswith("text/html"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    else:
+        response.headers.setdefault("Cache-Control", "public, max-age=3600")
     return response
+
+
+@app.middleware("http")
+async def _production_middleware(request: Request, call_next: Any) -> Response:
+    incoming_id = request.headers.get("x-request-id", "")
+    request_id = incoming_id if _REQUEST_ID_RE.fullmatch(incoming_id) else uuid.uuid4().hex
+    request.state.request_id = request_id
+    forwarded_proto = request.headers.get("x-forwarded-proto", request.url.scheme)
+
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            oversized = int(content_length) > settings.max_body_bytes
+        except ValueError:
+            oversized = True
+        if oversized:
+            return _finalize(
+                _problem(
+                    413,
+                    "PAYLOAD_TOO_LARGE",
+                    f"request body exceeds {settings.max_body_bytes} bytes",
+                    request_id,
+                ),
+                request_id,
+                request.url.path,
+                forwarded_proto,
+            )
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        _LOGGER.exception(
+            "unhandled error for %s %s",
+            request.method,
+            request.url.path,
+            extra={"request_id": request_id},
+        )
+        return _finalize(
+            _problem(500, "INTERNAL_ERROR", "internal server error", request_id),
+            request_id,
+            request.url.path,
+            forwarded_proto,
+        )
+
+    return _finalize(response, request_id, request.url.path, forwarded_proto)
 
 
 # ---------------------------------------------------------------------------
@@ -85,6 +197,19 @@ async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResp
             }
         },
     )
+
+
+@app.exception_handler(Exception)
+async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", "")
+    _LOGGER.exception(
+        "unhandled error for %s %s",
+        request.method,
+        request.url.path,
+        exc_info=exc,
+        extra={"request_id": request_id},
+    )
+    return _problem(500, "INTERNAL_ERROR", "internal server error", request_id)
 
 
 # ---------------------------------------------------------------------------
@@ -309,21 +434,40 @@ def demo_scenarios(as_of: date | None = None) -> dict[str, object]:
 # ---------------------------------------------------------------------------
 # Static console (React build when present, otherwise vanilla fallback)
 # ---------------------------------------------------------------------------
-def _spa_index() -> Path:
-    dist_index = FRONTEND_DIST / "index.html"
-    return dist_index if dist_index.exists() else WEB_DIR / "index.html"
+@app.api_route(
+    "/api/{path:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    include_in_schema=False,
+)
+def api_not_found(path: str) -> JSONResponse:
+    """Keep unknown API paths inside the typed JSON error contract.
+
+    Without this route, ``app.frontend`` may answer a browser navigation to an
+    unknown ``/api/...`` path with ``index.html``, which makes an API typo look
+    like a successful page load.
+    """
+    return _problem(404, "NOT_FOUND", f"no API route matches '/api/{path}'")
 
 
-@app.get("/", include_in_schema=False)
-@app.get("/dashboard", include_in_schema=False)
-@app.get("/console", include_in_schema=False)
-@app.get("/portfolio", include_in_schema=False)
-@app.get("/scenarios", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(_spa_index())
+def _wire_frontend() -> None:
+    if (FRONTEND_DIST / "index.html").is_file():
+        app.frontend("/", directory=FRONTEND_DIST, fallback="index.html")
+        return
+
+    if WEB_DIR.exists():
+        app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+    @app.get("/", include_in_schema=False)
+    @app.get("/dashboard", include_in_schema=False)
+    @app.get("/console", include_in_schema=False)
+    @app.get("/portfolio", include_in_schema=False)
+    @app.get("/scenarios", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(WEB_DIR / "index.html")
+
+    @app.get("/favicon.svg", include_in_schema=False)
+    def favicon() -> FileResponse:
+        return FileResponse(WEB_DIR / "favicon.svg")
 
 
-@app.get("/favicon.svg", include_in_schema=False)
-def favicon() -> FileResponse:
-    dist_fav = FRONTEND_DIST / "favicon.svg"
-    return FileResponse(dist_fav if dist_fav.exists() else WEB_DIR / "favicon.svg")
+_wire_frontend()

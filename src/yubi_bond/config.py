@@ -29,13 +29,44 @@ def _default_sample_dir(root: Path) -> Path:
     return root / "sample"
 
 
+def _env_list(name: str) -> tuple[str, ...]:
+    raw = os.getenv(name, "")
+    return tuple(item.strip() for item in raw.split(",") if item.strip())
+
+
+def _default_frontend_dist(root: Path) -> Path:
+    """Find the built React console without assuming a package layout.
+
+    Vercel runs from the repository root, a container that copies the build would
+    place it at ``/app/frontend/dist``, and a checkout keeps it next to ``src``.
+    When the build is absent (for example during API-only tests) the vanilla
+    console in ``src/yubi_bond/web`` remains the fallback.
+    """
+    override = os.getenv("YUBI_FRONTEND_DIST")
+    if override:
+        return Path(override).expanduser()
+    for candidate in (
+        Path.cwd() / "frontend" / "dist",
+        root / "frontend" / "dist",
+        root.parent / "frontend" / "dist",
+    ):
+        if (candidate / "index.html").is_file():
+            return candidate
+    return Path.cwd() / "frontend" / "dist"
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     root: Path = field(default_factory=_project_root)
     sample_dir: Path | None = None
+    frontend_dist: Path = field(default_factory=lambda: _default_frontend_dist(_project_root()))
     host: str = field(default_factory=lambda: os.getenv("YUBI_HOST", "0.0.0.0"))
     port: int = field(default_factory=lambda: int(os.getenv("YUBI_PORT", "8000")))
     log_level: str = field(default_factory=lambda: os.getenv("YUBI_LOG_LEVEL", "info"))
+    cors_origins: tuple[str, ...] = field(default_factory=lambda: _env_list("YUBI_CORS_ORIGINS"))
+    max_body_bytes: int = field(
+        default_factory=lambda: int(os.getenv("YUBI_MAX_BODY_BYTES", "5000000"))
+    )
 
     def __post_init__(self) -> None:
         if self.sample_dir is None:

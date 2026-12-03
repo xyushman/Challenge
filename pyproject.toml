@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 license = { text = "Proprietary" }
 authors = [{ name = "Candidate" }]
 dependencies = [
-    "fastapi==0.115.6",
+    "fastapi==0.165.1",
     "uvicorn==0.34.0",
     "pydantic==2.10.4",
 ]
@@ -67,7 +67,7 @@ warn_unreachable = true
 warn_return_any = true
 disallow_any_generics = true
 no_implicit_reexport = true
-files = ["src"]
+files = ["src", "index.py"]
 
 [[tool.mypy.overrides]]
 module = ["numpy.*"]
@@ -96,3 +96,20 @@ exclude_lines = [
     "if TYPE_CHECKING:",
     "raise NotImplementedError",
 ]
+
+# --------------------------------------------------------------------------
+# Vercel (FastAPI preset)
+# --------------------------------------------------------------------------
+# `index.py` puts `src/` on sys.path and re-exports the FastAPI app. Keeping the
+# entrypoint at the repository root lets Vercel bundle the engine without
+# installing the project into a separate build environment.
+[tool.vercel]
+entrypoint = "index:app"
+
+[tool.vercel.scripts]
+build = "npm --prefix frontend ci && npm --prefix frontend run build"
+
+# Promote frontend/dist to Vercel's CDN even though the app has top-level
+# security middleware. Headers for CDN responses live in vercel.json.
+[tool.vercel.fastapi.static]
+cdn = true

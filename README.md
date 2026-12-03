@@ -86,6 +86,49 @@ npm run dev     # http://localhost:5173, proxies /api to :8000
 npm run build   # emits frontend/dist, served automatically by the API
 ```
 
+## Deploy on Vercel
+
+The repository is a single Vercel project: the FastAPI app and the built React
+console share one origin, so no CORS or API-base-URL configuration is needed.
+Vercel's native FastAPI preset reads `[tool.vercel]` from `pyproject.toml`:
+
+* `entrypoint = "index:app"` — `index.py` adds `src/` to `sys.path` and
+  re-exports the application.
+* `[tool.vercel.scripts] build` — runs `npm --prefix frontend ci && npm --prefix
+  frontend run build` after Python dependencies are installed.
+* `[tool.vercel.fastapi.static] cdn = true` — promotes `frontend/dist` to the
+  CDN even though the app has top-level security middleware. `vercel.json`
+  repeats the security and cache headers for CDN responses, which bypass the
+  function.
+
+Deploy from a clean checkout:
+
+```bash
+npm --prefix frontend ci          # optional local pre-flight
+npx vercel                        # preview deployment
+npx vercel --prod                 # production deployment
+```
+
+Or import the GitHub repository in the Vercel dashboard. The project needs no
+build-time environment variables; `YUBI_*` settings are optional:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `YUBI_CORS_ORIGINS` | empty | Comma-separated extra browser origins |
+| `YUBI_MAX_BODY_BYTES` | `5000000` | Reject oversized request bodies with `413` |
+| `YUBI_SAMPLE_DIR` | `./sample` | Location of `bonds.csv` and `curve.csv` |
+| `YUBI_FRONTEND_DIST` | `./frontend/dist` | Built console to serve |
+| `YUBI_LOG_LEVEL` | `info` | Uvicorn log level |
+
+`vercel.json` keeps `sample/**` inside the function bundle (the demo endpoints
+read the CSVs at runtime), bounds the function at 30 s, and sets the security
+headers. API responses are `Cache-Control: no-store`; hashed Vite assets are
+immutable for a year.
+
+Vercel Functions are stateless and scale horizontally, so the in-process
+`/api/health` counter is per instance. That is expected: pricing itself is
+deterministic and holds no state.
+
 ## API
 
 | Method | Path | Purpose |
@@ -108,6 +151,13 @@ Every error is a typed envelope:
 ```json
 { "error": { "code": "VALIDATION_ERROR", "message": "settlement cannot precede the issue date" } }
 ```
+
+Unknown `/api/...` paths return the same JSON shape with `NOT_FOUND` rather than
+the SPA shell. Every response carries an `X-Request-ID` (an inbound value is
+accepted only when it matches `[A-Za-z0-9._-]{1,64}`; otherwise one is
+generated). Production responses also set HSTS on HTTPS, a restrictive CSP,
+`Permissions-Policy`, `X-Frame-Options: DENY`, and `nosniff`, while bodies over
+`YUBI_MAX_BODY_BYTES` are rejected before parsing.
 
 ## Architecture
 
@@ -191,7 +241,8 @@ The suite asserts invariants rather than memorised outputs:
 ```
 README.md  SUBMISSION.md  Dockerfile  Makefile  pyproject.toml
 requirements.lock  requirements-dev.lock
-src/  tests/  sample/
+index.py  vercel.json  .python-version  .github/workflows/ci.yml
+src/  tests/  sample/  frontend/
 ```
 
 The engine is deterministic: identical inputs produce identical numeric output
