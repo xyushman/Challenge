@@ -1,0 +1,13 @@
+isin,name,issuer,rating,currency,face,issue_date,maturity_date,coupon_rate,frequency,day_count,business_day_convention,calendar,settlement_lag,eom
+IN002024Y001,Yubi 7.18% 2034,Yubi Sovereign Desk,AAA,INR,100,2024-05-15,2034-05-15,0.0718,2,ACT/ACT ICMA,modified_following,IN,1,false
+IN002021Y009,7.10% 2031,State Infrastructure Board,AA+,INR,100,2021-08-03,2031-08-03,0.0710,2,ACT/ACT ICMA,modified_following,IN,1,false
+IN002019Y006,7.26% 2029,National Grid Finance,AAA,INR,100,2019-03-20,2029-03-20,0.0726,2,ACT/ACT ICMA,modified_following,IN,1,false
+IN002023Y012,7.40% 2036,Metro Rail Corp,AA,INR,100,2023-11-10,2036-11-10,0.0740,2,ACT/ACT ICMA,modified_following,IN,1,false
+IN002020Y004,5.79% 2030,Power Finance Ltd,AA,INR,100,2020-06-25,2030-06-25,0.0579,2,30/360 US,modified_following,IN,1,false
+IN002025Y002,6.85% 2038,Housing Development Fin,AAA,INR,100,2025-02-12,2038-02-12,0.0685,2,ACT/ACT ICMA,modified_following,IN,1,false
+IN002018Y007,7.17% 2028,National Highways Auth,AAA,INR,100,2018-10-05,2028-10-05,0.0717,2,ACT/360,following,IN,2,false
+IN002022Y015,7.38% 2033,Renewable Energy Corp,AA+,INR,100,2022-07-18,2033-07-18,0.0738,2,ACT/ACT ICMA,modified_following,IN,1,false
+IN002026Y001,6.95% 2041,Urban Transit Finance,AA,INR,100,2026-01-20,2041-01-20,0.0695,2,ACT/ACT ICMA,modified_following,IN,2,false
+IN002017Y003,6.79% 2027,Export Credit Corp,AAA,INR,100,2017-05-09,2027-05-09,0.0679,1,30E/360,modified_following,IN,1,false
+IN002024Z011,Zero 2029,Treasury Discount Desk,AAA,INR,100,2024-09-01,2029-09-01,0.0000,2,ACT/365F,following,IN,1,false
+IN002021Y003,6.54% 2032,Agricultural Dev Bank,AA+,INR,100,2021-01-25,2032-01-25,0.0654,4,ACT/ACT ICMA,modified_following,IN,1,true
