@@ -6,17 +6,17 @@
     "python": "3.12.16",
     "workers": 4
   },
-  "generated_at": "2026-12-04T13:05:19",
+  "generated_at": "2026-12-04T17:31:17",
   "latency_us": {
-    "max": 15483.5,
-    "mean": 382.228,
-    "p50": 261.1,
-    "p90": 782.0,
-    "p95": 1079.8,
-    "p99": 1707.2
+    "max": 17362.9,
+    "mean": 328.438,
+    "p50": 219.1,
+    "p90": 680.9,
+    "p95": 935.1,
+    "p99": 1543.6
   },
-  "throughput_per_s": 7860.1,
-  "wall_s": 2.5445,
+  "throughput_per_s": 8782.0,
+  "wall_s": 2.2774,
   "workload": {
     "curve": "INR Benchmark",
     "instruments": 20000,

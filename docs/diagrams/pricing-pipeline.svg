@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 780" width="1500" height="780" role="img" aria-labelledby="title desc">
+  <title id="title">Yubi Bond Engine pricing pipeline</title>
+  <desc id="desc">Term sheet, curve, and settlement flow through schedule construction, cash-flow generation, discounting, risk analytics, aggregation, and outputs, with invariant gates.</desc>
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#34546b"/>
+    </marker>
+    <style>
+      .bg2 { fill: #f6f9fc; }
+      .t2 { font: 700 30px "Segoe UI", Arial, sans-serif; fill: #10212e; }
+      .s2 { font: 400 15px "Segoe UI", Arial, sans-serif; fill: #526979; }
+      .stage { fill: #ffffff; stroke: #9db6c7; stroke-width: 1.5; }
+      .stage-head { font: 700 14px "Segoe UI", Arial, sans-serif; fill: #17384d; }
+      .stage-body { font: 400 12.5px "Segoe UI", Arial, sans-serif; fill: #3f5666; }
+      .num { font: 700 12px "Segoe UI", Arial, sans-serif; fill: #ffffff; }
+      .gate { font: 600 12.5px "Segoe UI", Arial, sans-serif; fill: #17384d; }
+      .gate-box { fill: #eef6ee; stroke: #5f8f63; stroke-width: 1.3; }
+      .out { fill: #f3eefb; stroke: #6c4fa1; stroke-width: 1.5; }
+    </style>
+  </defs>
+
+  <rect class="bg2" x="0" y="0" width="1500" height="780"/>
+  <text class="t2" x="60" y="54">Pricing Pipeline — One Path, Six Gates</text>
+  <text class="s2" x="60" y="80">Every valuation crosses the same deterministic stages; adapters only shape input and output.</text>
+
+  <!-- Inputs -->
+  <rect x="40" y="122" width="210" height="280" rx="18" fill="#e7f1fb" stroke="#2a6f9a" stroke-width="1.5"/>
+  <text class="stage-head" x="62" y="154">Inputs</text>
+  <text class="stage-body" x="62" y="186">TermSheet</text>
+  <text class="stage-body" x="62" y="208">dates, coupon, frequency,</text>
+  <text class="stage-body" x="62" y="226">day count, calendar, EOM,</text>
+  <text class="stage-body" x="62" y="244">stubs, amortisation</text>
+  <text class="stage-body" x="62" y="282">YieldCurve</text>
+  <text class="stage-body" x="62" y="304">zero or par pillars,</text>
+  <text class="stage-body" x="62" y="322">interpolation, spread</text>
+  <text class="stage-body" x="62" y="360">Settlement date</text>
+  <text class="stage-body" x="62" y="382">valuation source</text>
+
+  <!-- Stage 1 -->
+  <g>
+    <rect class="stage" x="292" y="140" width="176" height="190" rx="16"/>
+    <circle cx="314" cy="162" r="12" fill="#2a6f9a"/><text class="num" x="310" y="166">1</text>
+    <text class="stage-head" x="334" y="167">Schedule</text>
+    <text class="stage-body" x="310" y="196">Maturity-anchored grid</text>
+    <text class="stage-body" x="310" y="218">EOM + stubs</text>
+    <text class="stage-body" x="310" y="240">Unadjusted accrual</text>
+    <text class="stage-body" x="310" y="262">Rolled payment dates</text>
+    <text class="stage-body" x="310" y="284">Quasi-periods for ICMA</text>
+    <text class="stage-body" x="310" y="306">Bounded lru_cache</text>
+  </g>
+  <line x1="252" y1="235" x2="288" y2="235" stroke="#34546b" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Stage 2 -->
+  <g>
+    <rect class="stage" x="500" y="140" width="176" height="190" rx="16"/>
+    <circle cx="522" cy="162" r="12" fill="#2a6f9a"/><text class="num" x="518" y="166">2</text>
+    <text class="stage-head" x="542" y="167">Cash flows</text>
+    <text class="stage-body" x="518" y="196">Regular coupon</text>
+    <text class="stage-body" x="518" y="218">Stub factor</text>
+    <text class="stage-body" x="518" y="240">Amortising principal</text>
+    <text class="stage-body" x="518" y="262">Exact Fraction math</text>
+    <text class="stage-body" x="518" y="284">Decimal money</text>
+    <text class="stage-body" x="518" y="306">Dated flow table</text>
+  </g>
+  <line x1="468" y1="235" x2="496" y2="235" stroke="#34546b" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Stage 3 -->
+  <g>
+    <rect class="stage" x="708" y="140" width="176" height="190" rx="16"/>
+    <circle cx="730" cy="162" r="12" fill="#2a6f9a"/><text class="num" x="726" y="166">3</text>
+    <text class="stage-head" x="750" y="167">Discount</text>
+    <text class="stage-body" x="726" y="196">Street yield</text>
+    <text class="stage-body" x="726" y="218">Curve DF(t)</text>
+    <text class="stage-body" x="726" y="240">Z-spread overlay</text>
+    <text class="stage-body" x="726" y="262">Clean / dirty split</text>
+    <text class="stage-body" x="726" y="284">Accrued interest</text>
+    <text class="stage-body" x="726" y="306">PV reconciliation</text>
+  </g>
+  <line x1="676" y1="235" x2="704" y2="235" stroke="#34546b" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Stage 4 -->
+  <g>
+    <rect class="stage" x="916" y="140" width="176" height="190" rx="16"/>
+    <circle cx="938" cy="162" r="12" fill="#2a6f9a"/><text class="num" x="934" y="166">4</text>
+    <text class="stage-head" x="958" y="167">Risk</text>
+    <text class="stage-body" x="934" y="196">Safeguarded Newton</text>
+    <text class="stage-body" x="934" y="218">Macaulay / modified</text>
+    <text class="stage-body" x="934" y="240">Convexity</text>
+    <text class="stage-body" x="934" y="262">Analytic DV01</text>
+    <text class="stage-body" x="934" y="284">±1 bp reprice check</text>
+    <text class="stage-body" x="934" y="306">Key-rate contributions</text>
+  </g>
+  <line x1="884" y1="235" x2="912" y2="235" stroke="#34546b" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Stage 5 -->
+  <g>
+    <rect class="stage" x="1124" y="140" width="176" height="190" rx="16"/>
+    <circle cx="1146" cy="162" r="12" fill="#2a6f9a"/><text class="num" x="1142" y="166">5</text>
+    <text class="stage-head" x="1166" y="167">Aggregate</text>
+    <text class="stage-body" x="1142" y="196">Book market value</text>
+    <text class="stage-body" x="1142" y="218">Weighted YTM</text>
+    <text class="stage-body" x="1142" y="240">Weighted duration</text>
+    <text class="stage-body" x="1142" y="262">Portfolio DV01</text>
+    <text class="stage-body" x="1142" y="284">Shock ladder</text>
+    <text class="stage-body" x="1142" y="306">Issuance clearing</text>
+  </g>
+  <line x1="1092" y1="235" x2="1120" y2="235" stroke="#34546b" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Stage 6 -->
+  <g>
+    <rect class="out" x="1332" y="140" width="130" height="190" rx="16"/>
+    <circle cx="1354" cy="162" r="12" fill="#6c4fa1"/><text class="num" x="1350" y="166">6</text>
+    <text class="stage-head" x="1374" y="167">Output</text>
+    <text class="stage-body" x="1350" y="196">JSON result</text>
+    <text class="stage-body" x="1350" y="218">CLI summary</text>
+    <text class="stage-body" x="1350" y="240">HTTP response</text>
+    <text class="stage-body" x="1350" y="262">Cash-flow view</text>
+    <text class="stage-body" x="1350" y="284">Dashboard</text>
+    <text class="stage-body" x="1350" y="306">Golden file</text>
+  </g>
+  <line x1="1300" y1="235" x2="1328" y2="235" stroke="#34546b" stroke-width="2" marker-end="url(#arrow2)"/>
+
+  <!-- Invariant band -->
+  <rect x="40" y="402" width="1422" height="104" rx="18" class="gate-box"/>
+  <text class="gate" x="64" y="434">INVARIANT GATES — asserted in property, golden, and integration suites</text>
+  <g>
+    <rect x="64" y="452" width="210" height="36" rx="10" fill="#ffffff" stroke="#9bc29e"/>
+    <text class="gate" x="80" y="475">clean + accrued reconciliation</text>
+    <rect x="288" y="452" width="210" height="36" rx="10" fill="#ffffff" stroke="#9bc29e"/>
+    <text class="gate" x="304" y="475">price → yield → price</text>
+    <rect x="512" y="452" width="202" height="36" rx="10" fill="#ffffff" stroke="#9bc29e"/>
+    <text class="gate" x="528" y="475">price monotone in yield</text>
+    <rect x="728" y="452" width="196" height="36" rx="10" fill="#ffffff" stroke="#9bc29e"/>
+    <text class="gate" x="744" y="475">analytic vs bump DV01</text>
+    <rect x="938" y="452" width="210" height="36" rx="10" fill="#ffffff" stroke="#9bc29e"/>
+    <text class="gate" x="954" y="475">flow PV reconciles to dirty</text>
+    <rect x="1162" y="452" width="276" height="36" rx="10" fill="#ffffff" stroke="#9bc29e"/>
+    <text class="gate" x="1178" y="475">same checksum across workers</text>
+  </g>
+
+  <!-- Math strip -->
+  <rect x="40" y="548" width="1422" height="76" rx="16" fill="#ffffff" stroke="#9db6c7" stroke-width="1.2"/>
+  <text class="stage-head" x="64" y="578">Two discounting modes, one price object</text>
+  <text class="stage-body" x="64" y="602">Street yield discounts on coupon-period exponents; curve mode discounts dated flows with an optional z-spread. Clean price is always dirty price minus accrued interest.</text>
+
+  <!-- Assumption strip -->
+  <rect x="40" y="654" width="1422" height="84" rx="16" fill="#fff4e3" stroke="#dfbd87" stroke-width="1.2"/>
+  <text class="stage-head" x="64" y="684">Stated assumptions</text>
+  <text class="stage-body" x="64" y="708">Accrual dates are unadjusted; only payment dates roll. A coupon on settlement is excluded. Exponents come from the full schedule, never from a filtered flow index.</text>
+  <text class="stage-body" x="64" y="728">Curve time is ACT/365F; the curve is flat before the first and after the last pillar. Schedule caching is deterministic and bounded at 2048 entries.</text>
+</svg>

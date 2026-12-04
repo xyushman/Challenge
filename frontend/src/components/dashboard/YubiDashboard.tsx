@@ -217,13 +217,16 @@ export default function YubiDashboard({
     ? "w-full h-10 rounded-[14px] bg-white/[0.08] px-3.5 text-sm text-[#e8eef1] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.16)] focus:outline-none focus:ring-2 focus:ring-sky-400/50"
     : "w-full h-10 rounded-[14px] bg-white/75 px-3.5 text-sm text-[#14202a] shadow-[inset_0_0_0_1px_rgba(20,32,42,0.15)] focus:outline-none focus:ring-2 focus:ring-[#2a6f9a]/40";
 
+  const bookCurrency = book?.rows[0]?.currency ?? "INR";
+  const currencyPrefix = bookCurrency === "INR" ? "₹" : `${bookCurrency} `;
+
   const kpiCards =
     tab === "portfolio" && book
       ? [
         {
           label: "Market value",
-          val: `$${Math.round(book.market_value).toLocaleString("en-US")}`,
-          sub: `${Math.round(book.total_face).toLocaleString("en-US")} face`,
+          val: `${currencyPrefix}${Math.round(book.market_value).toLocaleString("en-US")}`,
+          sub: `${bookCurrency} ${Math.round(book.total_face).toLocaleString("en-US")} face`,
           cls: "bg-[#a9d2f1] text-[#14202a]",
         },
         {

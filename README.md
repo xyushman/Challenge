@@ -16,6 +16,24 @@ Open <http://localhost:8000> for the console and
 
 ---
 
+## Verified at a glance
+
+| Signal | Result |
+|---|---|
+| Test suite | **160 passed**; **90%** total coverage, **95%** domain coverage |
+| Static gates | `ruff check`, `ruff format --check`, `mypy --strict` all clean |
+| Throughput | **2,494.4 bonds/s** on 1 worker; **8,782.0 bonds/s** on 4 workers (20,000-bond stress book) |
+| Tail latency | 1 worker p50 **280.2 µs**, p99 **1,829.8 µs**; 4 workers p50 **219.1 µs**, p99 **1,543.6 µs** |
+| Determinism | identical checksum `2022835.674706` across sequential and 4-worker runs |
+| Container | clean-clone **40.7 s** build + **1.03 s** run = **41.7 s**; final no-cache rebuild **12.4 s** + **0.96 s** run (gate: 180 s) |
+| Browser | 0 console errors, 0 failed requests across landing, console, portfolio, scenarios, issuance |
+
+Evidence is committed: [`benchmarks/`](benchmarks/), [`docs/screenshots/`](docs/screenshots/),
+[`docs/TESTING.md`](docs/TESTING.md), and [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+
+
+---
+
 ## What it does
 
 * **Price ↔ yield.** Street convention with ICMA exponents, clean/dirty split,
@@ -34,6 +52,24 @@ Open <http://localhost:8000> for the console and
   30E/360, 30E/360 ISDA, NL/365, 1/1.
 * **Elasticity overlay.** Constant-elasticity and linear demand, marginal
   revenue, and a revenue-maximising price. Isolated from the pricing core.
+
+## Dashboard
+
+Screenshots were captured from the running app at `http://127.0.0.1:8000` in
+both themes. Click an image to open the full-size PNG.
+
+| View | Light | Dark |
+|---|---|---|
+| Landing | [![Landing](docs/screenshots/landing.png)](docs/screenshots/landing.png) | [![Landing dark](docs/screenshots/landing-dark.png)](docs/screenshots/landing-dark.png) |
+| Pricing console | [![Console](docs/screenshots/console-light.png)](docs/screenshots/console-light.png) | [![Console dark](docs/screenshots/console-dark.png)](docs/screenshots/console-dark.png) |
+| Portfolio | [![Portfolio](docs/screenshots/portfolio.png)](docs/screenshots/portfolio.png) | [![Portfolio dark](docs/screenshots/portfolio-dark.png)](docs/screenshots/portfolio-dark.png) |
+| Scenarios | [![Scenarios](docs/screenshots/scenarios.png)](docs/screenshots/scenarios.png) | [![Scenarios dark](docs/screenshots/scenarios-dark.png)](docs/screenshots/scenarios-dark.png) |
+| Primary issuance | [![Issuance](docs/screenshots/issuance.png)](docs/screenshots/issuance.png) | [![Issuance dark](docs/screenshots/issuance-dark.png)](docs/screenshots/issuance-dark.png) |
+
+The portfolio KPI is currency-aware: an INR book renders `₹1,195` and an
+`INR 1,200 face` subtitle, not a hardcoded dollar sign. The console renders
+formulas with KaTeX; every mathematical statement in this README is LaTeX.
+
 
 ## Single-command run
 
@@ -179,6 +215,13 @@ generated). Production responses also set HSTS on HTTPS, a restrictive CSP,
 
 ## Architecture
 
+![Architecture](docs/diagrams/architecture.svg)
+
+The same pipeline, with inputs and invariant gates, is drawn in
+[`docs/diagrams/pricing-pipeline.svg`](docs/diagrams/pricing-pipeline.svg).
+The full module-by-module design and mathematical formulation are in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 ```
 src/yubi_bond/
   domain/      pure math: types, calendar, daycount, schedule, cashflow,
@@ -200,6 +243,17 @@ Dependencies point inward only: `adapters → app → domain`. The domain import
 no web framework, no file system, and no environment variables, so it is
 testable as pure functions.
 
+### Read the architecture
+
+| Document | What it answers |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | layers, request lifecycle, data model, every pricing formula, deployment topologies, extension points |
+| [`docs/TESTING.md`](docs/TESTING.md) | test inventory, property invariants, adversarial cases, adapter parity, browser checks |
+| [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | environment, workload, latency/throughput, scaling math, cold/warm cache, container timings |
+| [`docs/DEFENSE.md`](docs/DEFENSE.md) | four-pillar mapping, whiteboard derivations, likely questions, live-modification drills |
+| [`docs/ai-log.md`](docs/ai-log.md) | every AI tool used and every concrete defect found and fixed |
+
+
 ## Precision policy
 
 * **Dates and schedules** use `datetime.date` and exact month arithmetic.
@@ -208,8 +262,8 @@ testable as pure functions.
 * **Coupons and principal** use `Decimal` with ISO-4217 minor units and
   `ROUND_HALF_EVEN`.
 * **Analytics** use `float64` only where IEEE-754 error is far below the
-  quoting precision (prices to 1e-6, yields to 1e-8).
-* The solver's residual tolerance is `1e-10`; every solved yield is verified by
+  quoting precision (prices to $10^{-6}$, yields to $10^{-8}$).
+* The solver's residual tolerance is $10^{-10}$; every solved yield is verified by
   repricing.
 
 ## Conventions, stated explicitly
@@ -217,12 +271,12 @@ testable as pure functions.
 * Coupon **accrual** dates are unadjusted. Only **payment** dates are rolled by
   the business-day convention. Analytics therefore stay on a stable grid.
 * Settlement on a coupon date excludes that coupon (seller keeps it).
-* Yield mode discounts the *k*-th remaining coupon boundary by
-  `(1 + y/f) ** (w + k)`, where `w` is the remaining fraction of the current
+* Yield mode discounts the $k$-th remaining coupon boundary by the factor
+  $(1+y/f)^{-(w+k)}$, where $w$ is the remaining fraction of the current
   period. Exponents come from the schedule, not from list position, so
   zero-coupon and amortising bonds price correctly.
-* Curve mode discounts each dated flow by `exp(-z(t)·t)` with `t` in ACT/365F
-  years; the curve is flat before the first pillar and after the last.
+* Curve mode discounts each dated flow by $DF(t)=\exp(-z(t)t)$ with $t$ in
+  ACT/365F years; the curve is flat before the first pillar and after the last.
 * Par-curve bootstrap defaults to annual coupons (`par_frequency=1`) and
   supports `2` (semi-annual G-Secs), `4`, or `12`, with `linear_zero` or
   `log_df` (piecewise-constant forward rate) interpolation.
@@ -236,11 +290,11 @@ make cov     # branch coverage
 
 The suite asserts invariants rather than memorised outputs:
 
-* a par bond prices at 100 when coupon equals yield;
+* a par bond prices at 100 when $c=y$;
 * a zero-coupon bond matches the closed form;
-* price → yield → price round-trips to 1e-9;
+* price → yield → price round-trips to $10^{-9}$;
 * price is strictly decreasing in yield;
-* dirty − clean equals accrued;
+* $P_{\text{dirty}}-P_{\text{clean}}=AI$;
 * schedule dates are contiguous, start at issue, end at maturity;
 * analytic and numerical (yield-bump) DV01 agree to well inside a basis point;
 * the HTTP, CLI, and CSV paths agree on every sample-book value.
@@ -255,6 +309,25 @@ The suite asserts invariants rather than memorised outputs:
 * QuantLib is not a runtime dependency. Cross-checks use closed forms that run
   everywhere.
 
+## Submission package
+
+Everything a reviewer needs is in the repository:
+
+| Path | Purpose |
+|---|---|
+| `SUBMISSION.md` | 790-word write-up: five header fields, eight required sections, genuine AI incidents |
+| `README.md` | this document: commands, API, architecture, screenshots, verified results |
+| `docs/ARCHITECTURE.md` | layers, request lifecycle, data model, full mathematical formulation |
+| `docs/TESTING.md` | 160-test inventory, invariants, adversarial cases, browser checks |
+| `docs/BENCHMARKS.md` | environment, workload, latency/throughput, scaling, container timings |
+| `docs/DEFENSE.md` | four-pillar evidence map, whiteboard derivations, likely questions, live drills |
+| `docs/ai-log.md` | AI tool audit and four concrete defects with diagnosis and fix |
+| `docs/diagrams/architecture.svg` | system architecture image |
+| `docs/diagrams/pricing-pipeline.svg` | pricing pipeline and invariant gates |
+| `docs/screenshots/*.png` | landing, console, portfolio, scenarios, issuance in light and dark |
+| `benchmarks/w1.json`, `w4.json`, `latest.json` | committed performance evidence |
+| `sample/expected.json` | golden book output at settlement `2026-12-05` |
+
 ## Repository layout
 
 ```
@@ -262,6 +335,8 @@ README.md  SUBMISSION.md  Dockerfile  Makefile  pyproject.toml
 requirements.lock  requirements-dev.lock
 index.py  vercel.json  .python-version  .github/workflows/ci.yml
 src/  tests/  sample/  frontend/  frontend/dist/  benchmarks/  docs/
+docs/ARCHITECTURE.md  docs/TESTING.md  docs/BENCHMARKS.md  docs/DEFENSE.md
+docs/ai-log.md  docs/diagrams/  docs/screenshots/
 ```
 
 `sample/expected.json` is the committed golden output for the shipped book at

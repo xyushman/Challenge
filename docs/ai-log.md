@@ -9,7 +9,7 @@ was diagnosed and fixed. It is the source material for `SUBMISSION.md` §8.
 | Tool | Role |
 |---|---|
 | OpenCode (Big Pickle) | Pair-programming agent: scaffolding, refactors, test generation, UI work, documentation review |
-| GitHub Copilot-style autocomplete | Inline completions inside the editor (reviewed line by line before acceptance) |
+| Antigravity | Secondary AI coding agent used for implementation and review passes |
 | Ruff / mypy / pytest / Hypothesis | Automated reviewers that caught most AI mistakes before commit |
 | KaTeX | Formula rendering, not an AI tool |
 
@@ -67,6 +67,26 @@ broke the visual language of the product.
 
 **Fix.** Replaced with a themed, keyboard-accessible `SelectMenu` component and
 verified light/dark rendering in the browser.
+
+## Incident 4 — hardcoded dollar sign on an INR portfolio
+
+**What the AI produced.** The Portfolio KPI rendered
+`Market value $1,195` for the shipped INR book. The price came from the API
+correctly; only the currency label was hardcoded.
+
+**Why it is wrong.** A fixed-income desk reads the currency as part of the
+number. A dollar sign on an INR book is not cosmetic: it changes the meaning of
+the valuation and would be a serious defect in a client-facing screen.
+
+**How it was caught.** Browser review of `/portfolio` compared the KPI text with
+the row currency and the `1,200 INR face` subtitle. The mismatch was visible on
+the first screenshot of the page.
+
+**Fix.** The KPI now derives the currency from `book.rows[0].currency`, renders
+`₹` for INR and a currency-code prefix otherwise, and labels the face subtitle
+with the same code. The portfolio screenshots were re-captured in both themes,
+and the build was refreshed. The fix is covered by the browser evidence in
+`docs/screenshots/` and recorded here so the audit log stays honest.
 
 ## Review rules applied to all AI output
 

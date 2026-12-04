@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 940" width="1400" height="940" role="img" aria-labelledby="title desc">
+  <title id="title">Yubi Bond Engine hexagonal architecture</title>
+  <desc id="desc">Layered architecture: React client, FastAPI adapters, application services, pure domain modules, and committed evidence artifacts. Dependencies point inward only.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#34546b"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f9fc; }
+      .title { font: 700 30px "Segoe UI", Arial, sans-serif; fill: #10212e; }
+      .subtitle { font: 400 15px "Segoe UI", Arial, sans-serif; fill: #526979; }
+      .layer-label { font: 700 12px "Segoe UI", Arial, sans-serif; fill: #526979; letter-spacing: 2px; }
+      .layer-title { font: 700 17px "Segoe UI", Arial, sans-serif; fill: #10212e; }
+      .note { font: 400 12.5px "Segoe UI", Arial, sans-serif; fill: #526979; }
+      .chip { font: 600 13px "Segoe UI", Arial, sans-serif; fill: #17384d; }
+      .arrow-label { font: 600 11.5px "Segoe UI", Arial, sans-serif; fill: #34546b; letter-spacing: .4px; }
+      .artifact { font: 500 13px "Segoe UI", Arial, sans-serif; fill: #17384d; }
+      .box-client { fill: #e7f1fb; stroke: #2a6f9a; stroke-width: 1.5; }
+      .box-adapter { fill: #eef4ec; stroke: #4d7f53; stroke-width: 1.5; }
+      .box-app { fill: #fff4e3; stroke: #a8742a; stroke-width: 1.5; }
+      .box-domain { fill: #f3eefb; stroke: #6c4fa1; stroke-width: 1.5; }
+      .box-artifact { fill: #edf1f4; stroke: #718493; stroke-width: 1.2; stroke-dasharray: 6 4; }
+      .chip-client { fill: #ffffff; stroke: #9cc4e0; stroke-width: 1; }
+      .chip-adapter { fill: #ffffff; stroke: #a9c6aa; stroke-width: 1; }
+      .chip-app { fill: #ffffff; stroke: #dfbd87; stroke-width: 1; }
+      .chip-domain { fill: #ffffff; stroke: #bda9dd; stroke-width: 1; }
+      .rule { fill: #17384d; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1400" height="940"/>
+  <text class="title" x="70" y="55">Yubi Bond Engine — Hexagonal Architecture</text>
+  <text class="subtitle" x="70" y="82">One deterministic core, three entry points, zero framework leakage into the pricing math.</text>
+
+  <!-- Client layer -->
+  <text class="layer-label" x="110" y="118">CLIENT / PRESENTATION</text>
+  <rect class="box-client" x="110" y="128" width="1180" height="118" rx="20"/>
+  <text class="layer-title" x="136" y="160">React 19 + TypeScript SPA — Vite, Tailwind CSS v4, Motion, KaTeX</text>
+  <g>
+    <rect class="chip-client" x="136" y="178" width="92" height="34" rx="10"/><text class="chip" x="158" y="200">Landing</text>
+    <rect class="chip-client" x="240" y="178" width="150" height="34" rx="10"/><text class="chip" x="258" y="200">Pricing Console</text>
+    <rect class="chip-client" x="402" y="178" width="86" height="34" rx="10"/><text class="chip" x="421" y="200">Portfolio</text>
+    <rect class="chip-client" x="500" y="178" width="108" height="34" rx="10"/><text class="chip" x="518" y="200">Scenarios</text>
+    <rect class="chip-client" x="620" y="178" width="78" height="34" rx="10"/><text class="chip" x="639" y="200">Issuance</text>
+    <rect class="chip-client" x="710" y="178" width="150" height="34" rx="10"/><text class="chip" x="727" y="200">Vanilla fallback</text>
+  </g>
+  <text class="note" x="882" y="200">served from committed frontend/dist by FastAPI or Vercel CDN</text>
+
+  <!-- Adapters -->
+  <text class="layer-label" x="110" y="288">ADAPTERS — VALIDATION AND TRANSPORT ONLY</text>
+  <rect class="box-adapter" x="110" y="298" width="1180" height="124" rx="20"/>
+  <text class="layer-title" x="136" y="330">FastAPI · Pydantic · CLI · CSV I/O · static files</text>
+  <g>
+    <rect class="chip-adapter" x="136" y="348" width="126" height="34" rx="10"/><text class="chip" x="157" y="370">/api/price</text>
+    <rect class="chip-adapter" x="274" y="348" width="126" height="34" rx="10"/><text class="chip" x="295" y="370">/api/batch</text>
+    <rect class="chip-adapter" x="412" y="348" width="150" height="34" rx="10"/><text class="chip" x="430" y="370">/api/scenarios</text>
+    <rect class="chip-adapter" x="574" y="348" width="142" height="34" rx="10"/><text class="chip" x="592" y="370">/api/issuance</text>
+    <rect class="chip-adapter" x="728" y="348" width="86" height="34" rx="10"/><text class="chip" x="751" y="370">CLI</text>
+    <rect class="chip-adapter" x="826" y="348" width="96" height="34" rx="10"/><text class="chip" x="846" y="370">CSV I/O</text>
+  </g>
+  <text class="note" x="948" y="370">typed error envelope · request IDs · size limits</text>
+
+  <!-- Arrow UI to adapters -->
+  <line x1="700" y1="246" x2="700" y2="294" stroke="#34546b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text class="arrow-label" x="714" y="276">HTTP / JSON</text>
+
+  <!-- Application -->
+  <text class="layer-label" x="250" y="458">APPLICATION — USE CASES</text>
+  <rect class="box-app" x="250" y="468" width="900" height="116" rx="20"/>
+  <text class="layer-title" x="276" y="500">PricingService · BookResult · scenario runner · issuance simulator · settings</text>
+  <g>
+    <rect class="chip-app" x="276" y="518" width="132" height="34" rx="10"/><text class="chip" x="296" y="540">price / price_book</text>
+    <rect class="chip-app" x="420" y="518" width="108" height="34" rx="10"/><text class="chip" x="440" y="540">invariants</text>
+    <rect class="chip-app" x="540" y="518" width="118" height="34" rx="10"/><text class="chip" x="559" y="540">sensitivity</text>
+    <rect class="chip-app" x="670" y="518" width="124" height="34" rx="10"/><text class="chip" x="689" y="540">scenarios</text>
+    <rect class="chip-app" x="806" y="518" width="170" height="34" rx="10"/><text class="chip" x="822" y="540">simulate_issuance</text>
+  </g>
+
+  <!-- Arrow adapters to app -->
+  <line x1="700" y1="422" x2="700" y2="464" stroke="#34546b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text class="arrow-label" x="714" y="449">function calls</text>
+
+  <!-- Domain -->
+  <text class="layer-label" x="110" y="618">DOMAIN — PURE, DETERMINISTIC, FRAMEWORK-FREE</text>
+  <rect class="box-domain" x="110" y="628" width="1180" height="184" rx="20"/>
+  <text class="layer-title" x="136" y="660">No HTTP, no filesystem, no environment, no clock</text>
+  <g>
+    <rect class="chip-domain" x="136" y="678" width="118" height="36" rx="10"/><text class="chip" x="162" y="701">termsheet</text>
+    <rect class="chip-domain" x="266" y="678" width="112" height="36" rx="10"/><text class="chip" x="292" y="701">schedule</text>
+    <rect class="chip-domain" x="390" y="678" width="108" height="36" rx="10"/><text class="chip" x="414" y="701">calendar</text>
+    <rect class="chip-domain" x="510" y="678" width="112" height="36" rx="10"/><text class="chip" x="534" y="701">daycount</text>
+    <rect class="chip-domain" x="634" y="678" width="112" height="36" rx="10"/><text class="chip" x="658" y="701">cashflow</text>
+    <rect class="chip-domain" x="758" y="678" width="86" height="36" rx="10"/><text class="chip" x="786" y="701">curve</text>
+    <rect class="chip-domain" x="856" y="678" width="92" height="36" rx="10"/><text class="chip" x="881" y="701">pricing</text>
+    <rect class="chip-domain" x="960" y="678" width="76" height="36" rx="10"/><text class="chip" x="985" y="701">risk</text>
+    <rect class="chip-domain" x="1048" y="678" width="104" height="36" rx="10"/><text class="chip" x="1068" y="701">elasticity</text>
+  </g>
+  <text class="note" x="136" y="748">Fraction for day counts and stub factors · Decimal for coupons and principal · float64 only at the analytics boundary</text>
+  <text class="note" x="136" y="772">Immutable dataclasses and frozen Pydantic models · bounded schedule cache · deterministic seeded synthetic book</text>
+  <text class="rule" x="136" y="798" font-size="12.5" font-family="Segoe UI, Arial, sans-serif">Dependency rule: adapters → application → domain. The arrow never points outward.</text>
+
+  <!-- Arrow app to domain -->
+  <line x1="700" y1="584" x2="700" y2="624" stroke="#34546b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text class="arrow-label" x="714" y="611">pure functions</text>
+
+  <!-- Artifacts -->
+  <rect class="box-artifact" x="110" y="844" width="1180" height="58" rx="14"/>
+  <text class="artifact" x="136" y="879">Committed evidence: sample/bonds.csv + curve.csv + expected.json · frontend/dist · requirements.lock / requirements-dev.lock · tests/ · benchmarks/ · docs/</text>
+
+</svg>
