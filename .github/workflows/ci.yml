@@ -43,6 +43,26 @@ jobs:
       - name: Test
         run: pytest --cov --cov-report=term-missing
 
+      - name: Domain coverage gate (>= 90%)
+        run: coverage report --fail-under=90 --include="src/yubi_bond/domain/*"
+
+  container:
+    name: Container (build + cold run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t yubi-bond .
+
+      - name: Cold run (must finish under 3 minutes)
+        run: |
+          start=$(date +%s)
+          docker run --rm yubi-bond
+          elapsed=$(( $(date +%s) - start ))
+          echo "Cold container run: ${elapsed}s"
+          test "$elapsed" -lt 180
+
   console:
     name: Console (Node 22)
     runs-on: ubuntu-latest

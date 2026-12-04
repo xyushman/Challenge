@@ -1,6 +1,6 @@
 Submission Header: Problem 1 – High-Precision Bond Pricing Engine
-Candidate Name: [Full Name]
-Institution & Roll Identifier: [College Name | Roll Number]
+Candidate Name: Ayushman Gupta
+Institution & Roll Identifier: VIT Bhopal University | 23BAI11059
 GitHub Repository Link: https://github.com/xyushman/Challenge
 Target Commit Hash: [Run git rev-parse HEAD after final commit]
 
@@ -24,11 +24,11 @@ Hexagonal layers: pure domain (`schedule`, `daycount`, `cashflow`, `curve`, `pri
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-Verified invariants: `dirty - clean == accrued`; YTM round-trip `<= 1e-10`; par and semi-annual par bootstrap match par; zero-coupon matches closed form; `log_df` produces constant intra-segment forwards; price is strictly monotone in yield; analytic vs ±1 bp DV01 agree; flows sum to dirty price; bit-identical checksums across sequential and `ProcessPoolExecutor` multi-worker runs. Tests cover EOM, short/long stubs, leap days, zero coupons, amortization, bad inputs, and HTTP/CLI/CSV parity (`104` tests passing; `ruff` and `mypy --strict` clean).
+Verified invariants: `dirty - clean == accrued`; YTM round-trip `<= 1e-10`; par and semi-annual par bootstrap match par; zero-coupon matches closed form; `log_df` produces constant intra-segment forwards; price is strictly monotone in yield; analytic vs ±1 bp DV01 agree; flows sum to dirty price; bit-identical checksums across sequential and `ProcessPoolExecutor` multi-worker runs. Tests cover EOM, short/long stubs, leap days, zero coupons, amortization, bad inputs, and HTTP/CLI/CSV parity (`160` tests passing, 90% total and 95% domain coverage; `ruff` and `mypy --strict` clean). A golden test re-prices `sample/bonds.csv` and asserts exact equality with the committed `sample/expected.json`.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Environment: Windows 11, Python 3.12.16, 20,000 seeded INR bonds (2–30y, four conventions, benchmark curve). With schedule caching enabled: single-worker p50 `295.0 us`, p95 `1.12 ms`, p99 `1.91 ms`, throughput `2,355.6 bonds/s` (`8.49 s` wall); 4-worker `ProcessPoolExecutor` p50 `261.1 us`, p95 `1.08 ms`, p99 `1.71 ms`, throughput `7,860.1 bonds/s` (`2.54 s` wall, identical checksum `2022835.674706`).
+Environment: Windows 11, Python 3.12.16, 20,000 seeded INR bonds (2–30y, four conventions, benchmark curve). With schedule caching enabled: single-worker p50 `295.0 us`, p95 `1.12 ms`, p99 `1.91 ms`, throughput `2,355.6 bonds/s` (`8.49 s` wall); 4-worker `ProcessPoolExecutor` p50 `261.1 us`, p95 `1.08 ms`, p99 `1.71 ms`, throughput `7,860.1 bonds/s` (`2.54 s` wall, identical checksum `2022835.674706`). The raw reports are committed under `benchmarks/` (`w1.json`, `w4.json`, cold `latest.json`) with regeneration commands.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
@@ -41,3 +41,4 @@ Tools: OpenCode and Antigravity AI coding agents alongside deterministic local c
 Incidents & fixes:
 1. Initial agent pricing assigned discount exponents from filtered future cash-flow indices (`w, w+1, ...`), mispricing mid-period zero/amortising bonds when coupons had already accrued; caught by cash-flow reconciliation property tests and fixed by indexing exponents against the full `TermSheet` schedule.
 2. Initial React dashboard type mappings read `scenarios.shocks`/`pnl` instead of backend `columns`/`delta`/`delta_pct`, leaving the Scenarios view empty until schema alignment and API/UI verification caught and fixed the mismatch.
+3. Early UI code used native `<select>` controls, which rendered unstyled OS menus over the dark console; replaced with a themed, keyboard-accessible `SelectMenu` after browser review. The full log, including the first pricing defect, is in `docs/ai-log.md`.

@@ -57,7 +57,7 @@ export default function YubiDashboard({
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [samples, setSamples] = useState<BondPayload[]>([DEFAULT_BOND]);
   const [bond, setBond] = useState<BondPayload>(DEFAULT_BOND);
-  const [settlement, setSettlement] = useState("2026-12-05");
+  const [settlement, setSettlement] = useState(() => new Date().toISOString().slice(0, 10));
   const [source, setSource] = useState<"curve" | "yield" | "price">("curve");
   const [spreadBp, setSpreadBp] = useState(0);
   const [yieldInput, setYieldInput] = useState(7.15);
@@ -84,13 +84,16 @@ export default function YubiDashboard({
     Promise.all([
       apiFetch<MetaResponse>("/api/meta").catch(() => null),
       apiFetch<{ bonds: BondPayload[] }>("/api/demo/instruments").catch(() => null),
-      apiFetch<PortfolioBookResponse>("/api/demo?as_of=2026-12-05").catch(() => null),
-      apiFetch<ScenariosResponse>("/api/demo/scenarios?as_of=2026-12-05").catch(() => null),
+      apiFetch<PortfolioBookResponse>("/api/demo").catch(() => null),
+      apiFetch<ScenariosResponse>("/api/demo/scenarios").catch(() => null),
     ]).then(([m, inst, demoBook, demoScen]) => {
       if (!active) return;
       if (m) setMeta(m);
       if (inst?.bonds?.length) setSamples(inst.bonds);
-      if (demoBook) setBook(demoBook);
+      if (demoBook) {
+        setBook(demoBook);
+        if (demoBook.as_of) setSettlement(demoBook.as_of);
+      }
       if (demoScen) setScenarios(demoScen);
     });
     return () => {

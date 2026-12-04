@@ -240,6 +240,17 @@ def _settlement(
     return termsheet.settlement_date()
 
 
+def _demo_settlement() -> date:
+    """Today rolled forward on the domestic calendar.
+
+    The sample endpoints used to pin ``2026-12-05``; that made the showcase
+    stale the day after the challenge window. Rolling the wall clock through
+    the same business-day logic the pricer uses keeps the demo honest without
+    hardcoding a date in three places.
+    """
+    return resolve_settlement(date.today(), 0, get_calendar("IN"), BusinessDayConvention.FOLLOWING)
+
+
 def _book_settlement(request: BatchRequest) -> date:
     if request.settlement is not None:
         return request.settlement
@@ -250,7 +261,7 @@ def _book_settlement(request: BatchRequest) -> date:
             request.bonds[0].cal,
             request.bonds[0].bdc,
         )
-    return date.today()
+    return _demo_settlement()
 
 
 def _record_priced(count: int) -> None:
@@ -435,7 +446,7 @@ def simulate_issuance(request: IssuanceRequest) -> dict[str, object]:
 def demo_instruments() -> dict[str, object]:
     bonds, _ = _sample_book()
     return {
-        "as_of": "2026-12-05",
+        "as_of": _demo_settlement().isoformat(),
         "count": len(bonds),
         "bonds": [b.model_dump(mode="json") for b in bonds],
     }
@@ -444,7 +455,7 @@ def demo_instruments() -> dict[str, object]:
 @app.get("/api/demo")
 def demo(as_of: date | None = None) -> dict[str, object]:
     bonds, curve = _sample_book()
-    settlement = as_of or date(2026, 12, 5)
+    settlement = as_of or _demo_settlement()
     book = service.price_book(bonds, settlement, curve)
     payload = book.to_dict()
     payload["curve_points"] = [{"tenor": p.tenor, "rate": p.rate} for p in curve.pillars]
@@ -454,7 +465,7 @@ def demo(as_of: date | None = None) -> dict[str, object]:
 @app.get("/api/demo/scenarios")
 def demo_scenarios(as_of: date | None = None) -> dict[str, object]:
     bonds, curve = _sample_book()
-    settlement = as_of or date(2026, 12, 5)
+    settlement = as_of or _demo_settlement()
     result = service.scenarios(
         bonds, settlement, curve, [-100.0, -50.0, -25.0, 0.0, 25.0, 50.0, 100.0]
     )

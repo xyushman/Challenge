@@ -25,9 +25,10 @@ setup:
 	$(PY) -m pip install --no-deps -e .
 
 lock:
-	$(PY) -m pip install pip-tools==7.4.1
-	pip-compile --generate-hashes --resolver=backtracking --output-file=requirements.lock pyproject.toml
-	pip-compile --generate-hashes --resolver=backtracking --extra=dev --output-file=requirements-dev.lock pyproject.toml
+	uv pip compile pyproject.toml --python-version 3.12 --generate-hashes \
+		--output-file requirements.lock
+	uv pip compile pyproject.toml --python-version 3.12 --extra dev --generate-hashes \
+		--output-file requirements-dev.lock
 
 run:
 	$(PY) -m yubi_bond price --bonds sample/bonds.csv --curve sample/curve.csv \

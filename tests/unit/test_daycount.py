@@ -7,8 +7,17 @@ from fractions import Fraction
 
 import pytest
 
-from yubi_bond.domain.daycount import act_act_isda, resolve, year_fraction
+from yubi_bond.domain.daycount import (
+    SUPPORTED_CONVENTIONS,
+    act_act_icma,
+    act_act_isda,
+    nl_365,
+    one_one,
+    resolve,
+    year_fraction,
+)
 from yubi_bond.domain.errors import ConventionError
+from yubi_bond.domain.types import DayCount
 
 
 def test_act_365f_known_value() -> None:
@@ -86,3 +95,48 @@ def test_reversed_dates_return_negative_fraction() -> None:
     forward = year_fraction("ACT/365F", date(2024, 1, 1), date(2024, 7, 1))
     backward = year_fraction("ACT/365F", date(2024, 7, 1), date(2024, 1, 1))
     assert backward == -forward
+
+
+def test_act_act_isda_handles_equal_and_reversed_dates() -> None:
+    assert act_act_isda(date(2024, 1, 1), date(2024, 1, 1)) == Fraction(0)
+    forward = act_act_isda(date(2023, 12, 31), date(2024, 1, 1))
+    assert act_act_isda(date(2024, 1, 1), date(2023, 12, 31)) == -forward
+
+
+def test_nl_365_excludes_the_leap_day() -> None:
+    assert nl_365(date(2024, 2, 28), date(2024, 3, 1)) == Fraction(1, 365)
+    assert nl_365(date(2024, 3, 1), date(2024, 2, 28)) == Fraction(-1, 365)
+    assert nl_365(date(2024, 2, 29), date(2024, 2, 29)) == Fraction(0)
+    assert nl_365(date(2023, 1, 1), date(2024, 1, 1)) == Fraction(365, 365)
+
+
+def test_one_one_is_a_constant_fraction() -> None:
+    assert one_one(date(2024, 1, 1), date(2024, 6, 1)) == Fraction(1)
+
+
+def test_icma_skips_quasi_periods_outside_the_accrual() -> None:
+    quasi = ((date(2024, 1, 1), date(2024, 2, 1)),)
+    assert act_act_icma(date(2024, 6, 1), date(2024, 7, 1), 2, quasi) == Fraction(0)
+
+
+def test_icma_rejects_an_invalid_context() -> None:
+    with pytest.raises(ConventionError, match="positive frequency"):
+        act_act_icma(date(2024, 1, 1), date(2024, 7, 1), 0, ((date(2024, 1, 1), date(2024, 7, 1)),))
+    with pytest.raises(ConventionError, match="quasi-coupon period boundaries"):
+        act_act_icma(date(2024, 1, 1), date(2024, 7, 1), 2, ())
+
+
+def test_thirty_360_us_handles_february_ends() -> None:
+    assert year_fraction("30/360 US", date(2024, 2, 29), date(2025, 2, 28)) == Fraction(1)
+    assert year_fraction("30/360 US", date(2024, 2, 29), date(2024, 5, 31)) == Fraction(90, 360)
+
+
+def test_resolve_accepts_an_enum_and_normalises_text() -> None:
+    assert resolve(DayCount.ACT_360) is DayCount.ACT_360
+    assert resolve(" act/360 ") is DayCount.ACT_360
+    assert year_fraction(DayCount.ACT_360, date(2024, 1, 1), date(2024, 7, 1)) == Fraction(182, 360)
+
+
+def test_supported_conventions_are_sorted_and_complete() -> None:
+    assert tuple(sorted(SUPPORTED_CONVENTIONS)) == SUPPORTED_CONVENTIONS
+    assert set(SUPPORTED_CONVENTIONS) == {convention.value for convention in DayCount}

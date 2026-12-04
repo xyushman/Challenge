@@ -37,7 +37,11 @@ def key_rate_durations(
     *,
     bump_bp: float = 1.0,
 ) -> dict[float, float]:
-    """DV01 contribution of a bump at each pillar."""
+    """Positive DV01 contribution (per 100 face) of a bump at each pillar.
+
+    A rise in rates lowers the price, so the contribution is ``base - bumped``.
+    Summing the pillars reproduces :func:`curve_dv01` to first order.
+    """
     base, _ = dirty_price_on_curve(termsheet, settlement, curve)
     result: dict[float, float] = {}
     for index, pillar in enumerate(curve.pillars):
@@ -48,7 +52,7 @@ def key_rate_durations(
         bumped, _ = dirty_price_on_curve(
             termsheet, settlement, build_curve(shifted, kind="zero", interp=curve.interp)
         )
-        result[pillar.tenor] = (bumped - base) * 100.0
+        result[pillar.tenor] = base - bumped
     return result
 
 

@@ -1,0 +1,25 @@
+{
+  "checksum": 2022835.674706,
+  "engine_version": "1.0.0",
+  "environment": {
+    "platform": "win32",
+    "python": "3.12.16",
+    "workers": 1
+  },
+  "generated_at": "2026-12-04T13:05:15",
+  "latency_us": {
+    "max": 31777.5,
+    "mean": 424.191,
+    "p50": 295.0,
+    "p90": 869.0,
+    "p95": 1117.6,
+    "p99": 1909.8
+  },
+  "throughput_per_s": 2355.6,
+  "wall_s": 8.4904,
+  "workload": {
+    "curve": "INR Benchmark",
+    "instruments": 20000,
+    "settlement": "2026-12-05"
+  }
+}

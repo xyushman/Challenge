@@ -111,6 +111,7 @@ export interface PortfolioRow {
 }
 
 export interface PortfolioBookResponse {
+  as_of: string;
   curve: string;
   market_value: number;
   total_face: number;
