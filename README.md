@@ -45,8 +45,12 @@ docker build -t yubi-bond . && time docker run --rm yubi-bond
 
 It loads `sample/bonds.csv` and `sample/curve.csv`, prices every instrument,
 prints a summary, and writes `out/results.json` with per-bond analytics and
-cash flows. The image is multi-stage, runs as a non-root user, and installs
-runtime dependencies from a hash-pinned lockfile.
+cash flows. The image runs as a non-root user and installs runtime
+dependencies from a hash-pinned lockfile.
+
+The React production bundle is committed under `frontend/dist`, so the image
+copies verified static assets instead of pulling a Node base image. CI still
+runs `npm ci && npm run build` from source on every push.
 
 ## Local development
 
@@ -90,8 +94,14 @@ the API serves it at `/`, `/dashboard`, `/console`, `/portfolio`, and
 cd frontend
 npm ci
 npm run dev     # http://localhost:5173, proxies /api to :8000
-npm run build   # emits frontend/dist, served automatically by the API
+npm run build   # rebuilds frontend/dist, served automatically by the API
 ```
+
+`frontend/dist` is generated output but is deliberately tracked so a fresh
+`docker build` is self-contained and fast. After changing UI source, run
+`npm --prefix frontend run build` and stage the refreshed bundle with
+`git add -f frontend/dist` (the directory stays ignored for Tailwind's scanner
+and for ordinary status noise).
 
 ## Deploy on Vercel
 
@@ -251,7 +261,7 @@ The suite asserts invariants rather than memorised outputs:
 README.md  SUBMISSION.md  Dockerfile  Makefile  pyproject.toml
 requirements.lock  requirements-dev.lock
 index.py  vercel.json  .python-version  .github/workflows/ci.yml
-src/  tests/  sample/  frontend/  benchmarks/  docs/
+src/  tests/  sample/  frontend/  frontend/dist/  benchmarks/  docs/
 ```
 
 `sample/expected.json` is the committed golden output for the shipped book at

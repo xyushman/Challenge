@@ -16,7 +16,7 @@ Trade-offs: exact rational (`Fraction`/`Decimal`) math for schedules, coupons, a
 
 ## 3. User Interface Design
 
-A React 19, TypeScript, Tailwind CSS v4, and Motion single-page application in `frontend/` (with KaTeX formula rendering and a light/dark glassmorphic theme), compiled via Vite into `frontend/dist` and served by FastAPI (`Dockerfile` Stage 1 + Vercel static CDN), with `src/yubi_bond/web/` retained as a zero-build fallback. Views cover Landing, Pricing Console, Curve Lab (`zero`/`par`, `linear_zero`/`log_df`), 12-bond Portfolio, Shock Ladder, and Issuance Book-Building. All figures derive directly from live API responses.
+A React 19, TypeScript, Tailwind CSS v4, and Motion single-page application in `frontend/` (with KaTeX formula rendering and a light/dark glassmorphic theme), compiled via Vite into committed `frontend/dist` and served by FastAPI (Docker image + Vercel static CDN), with `src/yubi_bond/web/` retained as a zero-build fallback. Views cover Landing, Pricing Console, Curve Lab (`zero`/`par`, `linear_zero`/`log_df`), 12-bond Portfolio, Shock Ladder, and Issuance Book-Building. All figures derive directly from live API responses.
 
 ## 4. System Architecture & Technical Approach
 

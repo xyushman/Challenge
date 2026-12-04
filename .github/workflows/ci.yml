@@ -52,15 +52,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build image
-        run: docker build -t yubi-bond .
-
-      - name: Cold run (must finish under 3 minutes)
+      - name: Build and cold run (must finish under 3 minutes)
         run: |
           start=$(date +%s)
+          docker build -t yubi-bond .
           docker run --rm yubi-bond
           elapsed=$(( $(date +%s) - start ))
-          echo "Cold container run: ${elapsed}s"
+          echo "Build + cold run: ${elapsed}s"
           test "$elapsed" -lt 180
 
   console:

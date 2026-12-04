@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Yubi Bond">
+  <rect width="64" height="64" rx="15" fill="#14284F"/>
+  <path d="M17 15.5 31 31.5 45 15.5" fill="none" stroke="#E8EEF1" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M31 31.5V49" fill="none" stroke="#E8EEF1" stroke-width="5.4" stroke-linecap="round"/>
+  <rect x="44" y="39" width="5.6" height="11" rx="1.4" fill="#2DD4BF"/>
+  <rect x="51.5" y="33" width="5.6" height="17" rx="1.4" fill="#18B3A3"/>
+</svg>
