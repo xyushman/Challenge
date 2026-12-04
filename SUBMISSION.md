@@ -2,7 +2,7 @@ Submission Header: Problem 1 – High-Precision Bond Pricing Engine
 Candidate Name: Ayushman Gupta
 Institution & Roll Identifier: VIT Bhopal University | 23BAI11059
 GitHub Repository Link: https://github.com/xyushman/Challenge
-Target Commit Hash: [Run git rev-parse HEAD after final commit]
+Target Commit Hash: dec0400
 
 ## 1. Problem Definition
 
