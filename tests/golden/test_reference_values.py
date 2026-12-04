@@ -112,3 +112,68 @@ def test_amortising_principal_sums_to_face() -> None:
     assert sum(flow.principal for flow in flows) == bond.face
     priced = price_bond(bond, date(2025, 1, 1), yield_rate=0.07)
     assert priced.clean_price > 0.0
+
+
+def test_semiannual_par_curve_bootstraps_to_par() -> None:
+    curve = build_curve(
+        [
+            CurvePoint(0.5, 0.062),
+            CurvePoint(1.0, 0.064),
+            CurvePoint(1.5, 0.066),
+            CurvePoint(2.0, 0.068),
+        ],
+        kind="par",
+        label="INR-SA",
+        par_frequency=2,
+    )
+    pv_2y = sum((0.068 / 2.0) * curve.discount(t) for t in (0.5, 1.0, 1.5)) + (
+        1.0 + 0.068 / 2.0
+    ) * curve.discount(2.0)
+    assert pv_2y == pytest.approx(1.0, abs=1e-12)
+    flat_sa = build_curve(
+        [
+            CurvePoint(0.5, 0.068),
+            CurvePoint(1.0, 0.068),
+            CurvePoint(1.5, 0.068),
+            CurvePoint(2.0, 0.068),
+        ],
+        kind="par",
+        label="INR-SA-FLAT",
+        par_frequency=2,
+    )
+    bond = _bond(maturity_date=date(2027, 1, 1), coupon_rate=Decimal("0.068"), frequency=2)
+    priced = price_bond(bond, date(2025, 1, 1), curve=flat_sa)
+    assert priced.clean_price == pytest.approx(100.0, abs=5e-3)
+
+
+def test_log_df_interpolation_has_constant_forward_within_segment() -> None:
+    curve = build_curve(
+        [CurvePoint(1.0, 0.06), CurvePoint(3.0, 0.075)],
+        kind="zero",
+        label="logdf",
+        interp="log_df",
+    )
+    f1 = curve.forward_rate(1.1, 1.8)
+    f2 = curve.forward_rate(1.8, 2.7)
+    assert f1 == pytest.approx(f2, rel=1e-12)
+
+
+def _worker_price(item: tuple[TermSheet, date, list[CurvePoint]]) -> tuple[str, float, float]:
+    bond, settlement, points = item
+    res = price_bond(bond, settlement, curve=build_curve(points, kind="zero"))
+    return res.isin, res.dirty_price, res.yield_to_maturity
+
+
+def test_determinism_under_parallel_workers() -> None:
+    from concurrent.futures import ProcessPoolExecutor
+
+    from yubi_bond.app.synthetic import generate_book
+    from yubi_bond.config import DEFAULT_PILLARS
+
+    settlement = date(2026, 12, 5)
+    bonds = generate_book(40, seed=42, as_of=settlement)
+    tasks = [(b, settlement, list(DEFAULT_PILLARS)) for b in bonds]
+    sequential = [_worker_price(t) for t in tasks]
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        parallel = list(pool.map(_worker_price, tasks))
+    assert parallel == sequential

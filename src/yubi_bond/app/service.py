@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from ..domain.curve import CurvePoint, YieldCurve, build_curve
-from ..domain.pricing import PricingResult, price_bond
+from ..domain.elasticity import SpreadDemandCurve
+from ..domain.pricing import PricingResult, dirty_price_from_yield, price_bond
 from ..domain.risk import parallel_shift
 from ..domain.termsheet import TermSheet
 
@@ -182,12 +183,98 @@ class PricingService:
             series.append({"yield": round(y, 8), "clean": round(result.clean_price, 6)})
         return series
 
+    def invariants(
+        self,
+        termsheet: TermSheet,
+        settlement: date,
+        result: PricingResult,
+    ) -> dict[str, float]:
+        """Self-checks for a priced result: clean+accrued, YTM round-trip, DV01 parity."""
+        clean_accrued_gap = abs(result.dirty_price - (result.clean_price + result.accrued))
+        repriced_dirty = dirty_price_from_yield(termsheet, settlement, result.yield_to_maturity)
+        roundtrip_dirty_gap = abs(repriced_dirty - result.dirty_price)
+        bump = 1e-4
+        up = dirty_price_from_yield(termsheet, settlement, result.yield_to_maturity + bump)
+        down = dirty_price_from_yield(termsheet, settlement, result.yield_to_maturity - bump)
+        numerical_dv01 = (down - up) / 2.0
+        dv01_rel_err = abs(result.dv01 - numerical_dv01) / max(abs(result.dv01), 1e-9)
+        return {
+            "clean_accrued_gap": clean_accrued_gap,
+            "roundtrip_dirty_gap": roundtrip_dirty_gap,
+            "dv01_relative_error": dv01_rel_err,
+        }
 
-def curve_from_payload(points: Sequence[dict[str, float]], kind: str, label: str) -> YieldCurve:
+    def simulate_issuance(
+        self,
+        termsheet: TermSheet,
+        settlement: date,
+        curve: YieldCurve,
+        *,
+        target_size: float,
+        reference_spread_bp: float,
+        reference_demand: float,
+        elasticity: float,
+        model: str = "constant",
+        spreads_bp: Iterable[float] | None = None,
+    ) -> dict[str, object]:
+        """Link deterministic bond pricing with primary-issuance spread demand."""
+        book_curve = SpreadDemandCurve(
+            reference_spread_bp=reference_spread_bp,
+            reference_demand=reference_demand,
+            elasticity=elasticity,
+            model=model,
+        )
+        clearing_spread = book_curve.clearing_spread_bp(target_size)
+        clearing_priced = price_bond(
+            termsheet, settlement, curve=curve, spread=clearing_spread / 10_000.0
+        )
+        grid = (
+            list(spreads_bp)
+            if spreads_bp is not None
+            else [25.0, 50.0, 75.0, 100.0, 125.0, 150.0, 200.0]
+        )
+        ladder: list[dict[str, float]] = []
+        for s_bp in grid:
+            priced = price_bond(termsheet, settlement, curve=curve, spread=s_bp / 10_000.0)
+            demand = book_curve.demand_at(s_bp)
+            allocated = min(demand, target_size)
+            ladder.append(
+                {
+                    "spread_bp": round(s_bp, 2),
+                    "clean_price": round(priced.clean_price, 4),
+                    "dirty_price": round(priced.dirty_price, 4),
+                    "yield": round(priced.yield_to_maturity, 8),
+                    "demand": round(demand, 2),
+                    "subscription_x": round(demand / target_size, 3),
+                    "proceeds": round(priced.dirty_price / 100.0 * allocated, 2),
+                    "dv01": round(priced.dv01, 6),
+                }
+            )
+        return {
+            "target_size": round(target_size, 2),
+            "clearing_spread_bp": round(clearing_spread, 3),
+            "clearing_clean_price": round(clearing_priced.clean_price, 4),
+            "clearing_dirty_price": round(clearing_priced.dirty_price, 4),
+            "clearing_yield": round(clearing_priced.yield_to_maturity, 8),
+            "clearing_proceeds": round(clearing_priced.dirty_price / 100.0 * target_size, 2),
+            "ladder": ladder,
+        }
+
+
+def curve_from_payload(
+    points: Sequence[dict[str, float]],
+    kind: str,
+    label: str,
+    *,
+    interp: str = "linear_zero",
+    par_frequency: int = 1,
+) -> YieldCurve:
     return build_curve(
         [CurvePoint(float(p["tenor"]), float(p["rate"])) for p in points],
         kind=kind,
         label=label,
+        interp=interp,
+        par_frequency=par_frequency,
     )
 
 

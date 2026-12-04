@@ -27,6 +27,8 @@ class CurveSchema(BaseModel):
     points: list[CurvePointSchema] = Field(min_length=2)
     kind: Literal["zero", "par"] = "zero"
     label: str = "Custom Curve"
+    interp: Literal["linear_zero", "log_df"] = "linear_zero"
+    par_frequency: Literal[1, 2, 4, 12] = 1
 
 
 class PriceRequest(BaseModel):
@@ -67,6 +69,21 @@ class DemandRequest(BaseModel):
     elasticity: float = Field(gt=0, le=20)
     model: Literal["constant", "linear"] = "constant"
     price: float | None = Field(default=None, gt=0)
+
+
+class IssuanceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    bond: TermSheet
+    settlement: date | None = None
+    trade_date: date | None = None
+    curve: CurveSchema | None = None
+    target_size: float = Field(default=1000.0, gt=0)
+    reference_spread_bp: float = Field(default=75.0, gt=0, le=2000)
+    reference_demand: float = Field(default=1250.0, gt=0)
+    elasticity: float = Field(default=1.4, gt=0, le=20)
+    model: Literal["constant", "linear"] = "constant"
+    spreads_bp: list[float] | None = Field(default=None, min_length=2, max_length=25)
 
 
 class SettlementRequest(BaseModel):

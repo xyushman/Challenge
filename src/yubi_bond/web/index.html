@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" data-theme="dark" data-contrast="standard">
 <head>
   <meta charset="utf-8">
@@ -8,6 +8,8 @@
   <title>Yubi Bond Engine — Fixed-income pricing infrastructure</title>
   <meta name="description" content="Deterministic fixed-income pricing, risk analytics, curve bootstrapping, and portfolio scenarios.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.40/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.40/dist/katex.min.js"></script>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -196,7 +198,7 @@
               </div>
               <div class="hero-proof hero-stagger" style="--h-step:4">
                 <div class="proof-item">
-                  <span class="proof-value">1e-10</span>
+                  <span class="proof-value" data-latex="1 \times 10^{-10}">1e-10</span>
                   <span class="proof-label">Safeguarded solver tolerance</span>
                 </div>
                 <div class="proof-item">
@@ -290,7 +292,7 @@
                 <span class="pipeline-arrow" aria-hidden="true">→</span>
                 <div class="pipeline-node" data-reveal="up" style="--stagger:3">
                   <span class="pipeline-type">float64 solver</span>
-                  <span class="pipeline-desc">Bracketed Newton-bisection (1e-10 tol)</span>
+                  <span class="pipeline-desc">Bracketed Newton-bisection (<span data-latex="1 \times 10^{-10}">1e-10</span> tol)</span>
                 </div>
               </div>
             </article>
@@ -400,7 +402,7 @@
                 </article>
                 <article class="trace-step panel" data-trace-step="3" tabindex="0">
                   <span class="module-tag">04 · Safeguarded Risk</span>
-                  <h3>Newton-bisection within 1e-10 tolerance</h3>
+                  <h3>Newton-bisection within <span data-latex="1 \times 10^{-10}">1e-10</span> tolerance</h3>
                   <p>Yield recovery and ±1 bp numerical DV01 checks converge inside a bracketed safeguard, exporting auditable cash-flow ladders and portfolio parallel shock curves.</p>
                   <code class="trace-chip">abs(f(y)) &lt; 1e-10 · analytic == ±1bp DV01</code>
                 </article>

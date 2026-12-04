@@ -239,15 +239,49 @@ def test_settlement_and_curve_and_demo_instruments(client: TestClient) -> None:
         json={
             "kind": "par",
             "label": "Par Test",
-            "points": [{"tenor": 1.0, "rate": 0.06}, {"tenor": 2.0, "rate": 0.065}],
+            "interp": "log_df",
+            "par_frequency": 2,
+            "points": [{"tenor": 0.5, "rate": 0.06}, {"tenor": 1.0, "rate": 0.065}],
         },
     )
     assert bootstrapped.status_code == 200
-    assert len(bootstrapped.json()["points"]) == 2
+    boot_body = bootstrapped.json()
+    assert len(boot_body["points"]) == 2
+    assert boot_body["interp"] == "log_df"
+    assert len(boot_body["forwards"]) == 2
 
     instruments = client.get("/api/demo/instruments")
     assert instruments.status_code == 200
     assert instruments.json()["count"] == 12
+    first_bond = instruments.json()["bonds"][0]
+
+    priced = client.post(
+        "/api/price",
+        json={"bond": first_bond, "settlement": AS_OF, "include_sensitivity": True},
+    )
+    assert priced.status_code == 200
+    inv = priced.json()["invariants"]
+    assert inv["clean_accrued_gap"] < 1e-10
+    assert inv["roundtrip_dirty_gap"] < 1e-8
+    assert inv["dv01_relative_error"] < 1e-6
+
+    issuance = client.post(
+        "/api/issuance",
+        json={
+            "bond": first_bond,
+            "settlement": AS_OF,
+            "target_size": 1000,
+            "reference_spread_bp": 75,
+            "reference_demand": 1250,
+            "elasticity": 1.4,
+            "model": "constant",
+        },
+    )
+    assert issuance.status_code == 200
+    iss_body = issuance.json()
+    assert iss_body["clearing_spread_bp"] < 75.0
+    demands = [row["demand"] for row in iss_body["ladder"]]
+    assert demands == sorted(demands)
 
 
 # ---------------------------------------------------------------------------

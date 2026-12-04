@@ -137,10 +137,11 @@ deterministic and holds no state.
 | `GET` | `/api/meta` | supported conventions, calendars, benchmark curve |
 | `POST` | `/api/settlement` | roll a trade date to settlement on a calendar |
 | `POST` | `/api/price` | price one instrument from curve, yield, or clean price |
-| `POST` | `/api/curve` | preview a zero/par curve after bootstrapping |
+| `POST` | `/api/curve` | preview a zero/par curve (`linear_zero`/`log_df`, `par_frequency`) and implied forwards |
 | `POST` | `/api/batch` | price a book and aggregate risk |
 | `POST` | `/api/scenarios` | reprice a book across parallel shocks |
-| `POST` | `/api/demand` | elasticity overlay |
+| `POST` | `/api/demand` | elasticity overlay (`DemandCurve`) |
+| `POST` | `/api/issuance` | primary issuance spread book-building simulator |
 | `GET` | `/api/demo/instruments` | shipped sample book terms |
 | `GET` | `/api/demo` | the shipped sample book, priced |
 | `GET` | `/api/demo/scenarios` | the shipped book across parallel shocks |
@@ -205,8 +206,9 @@ testable as pure functions.
   zero-coupon and amortising bonds price correctly.
 * Curve mode discounts each dated flow by `exp(-z(t)·t)` with `t` in ACT/365F
   years; the curve is flat before the first pillar and after the last.
-* Par-curve bootstrap assumes annual coupons, documented here because the input
-  file carries no frequency.
+* Par-curve bootstrap defaults to annual coupons (`par_frequency=1`) and
+  supports `2` (semi-annual G-Secs), `4`, or `12`, with `linear_zero` or
+  `log_df` (piecewise-constant forward rate) interpolation.
 
 ## Testing
 

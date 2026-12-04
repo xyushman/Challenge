@@ -35,6 +35,7 @@ from .schemas import (
     BatchRequest,
     CurveSchema,
     DemandRequest,
+    IssuanceRequest,
     PriceRequest,
     ScenarioRequest,
     SettlementRequest,
@@ -218,7 +219,13 @@ async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
 def _resolve_curve(payload: Any) -> YieldCurve:
     if payload is None:
         return default_curve()
-    return curve_from_payload([p.model_dump() for p in payload.points], payload.kind, payload.label)
+    return curve_from_payload(
+        [p.model_dump() for p in payload.points],
+        payload.kind,
+        payload.label,
+        interp=getattr(payload, "interp", "linear_zero"),
+        par_frequency=getattr(payload, "par_frequency", 1),
+    )
 
 
 def _settlement(
@@ -309,9 +316,12 @@ def meta() -> dict[str, object]:
         "calendars": list(available_calendars()),
         "business_day_conventions": [c.value for c in BusinessDayConvention],
         "frequencies": [{"value": int(f), "label": f"{int(f)}x / yr"} for f in Frequency],
+        "curve_interps": ["linear_zero", "log_df"],
         "curve": {
             "label": curve.label,
+            "interp": curve.interp,
             "points": [{"tenor": p.tenor, "rate": p.rate} for p in curve.pillars],
+            "forwards": curve.forward_curve(),
         },
     }
 
@@ -337,6 +347,7 @@ def price(request: PriceRequest) -> dict[str, object]:
     _record_priced(1)
     payload = result.to_dict()
     payload["instrument"] = request.bond.model_dump(mode="json")
+    payload["invariants"] = service.invariants(request.bond, settlement, result)
     if request.include_sensitivity:
         payload["sensitivity"] = service.sensitivity(
             request.bond,
@@ -353,7 +364,10 @@ def preview_curve(request: CurveSchema) -> dict[str, object]:
     return {
         "label": curve.label,
         "kind": request.kind,
+        "interp": curve.interp,
+        "par_frequency": request.par_frequency,
         "points": [{"tenor": p.tenor, "rate": round(p.rate, 8)} for p in curve.pillars],
+        "forwards": curve.forward_curve(),
     }
 
 
@@ -395,6 +409,23 @@ def demand(request: DemandRequest) -> dict[str, object]:
             {"price": p.price, "quantity": p.quantity, "revenue": p.revenue} for p in curve.curve()
         ],
     }
+
+
+@app.post("/api/issuance")
+def simulate_issuance(request: IssuanceRequest) -> dict[str, object]:
+    curve = _resolve_curve(request.curve)
+    settlement = _settlement(request.settlement, request.bond, request.trade_date)
+    return service.simulate_issuance(
+        request.bond,
+        settlement,
+        curve,
+        target_size=request.target_size,
+        reference_spread_bp=request.reference_spread_bp,
+        reference_demand=request.reference_demand,
+        elasticity=request.elasticity,
+        model=request.model,
+        spreads_bp=request.spreads_bp,
+    )
 
 
 # ---------------------------------------------------------------------------

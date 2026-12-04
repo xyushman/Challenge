@@ -26,6 +26,7 @@ def parallel_shift(curve: YieldCurve, basis_points: float) -> YieldCurve:
         [CurvePoint(p.tenor, p.rate + delta) for p in curve.pillars],
         kind="zero",
         label=f"{curve.label}|{basis_points:+.1f}bp",
+        interp=curve.interp,
     )
 
 
@@ -44,7 +45,9 @@ def key_rate_durations(
             CurvePoint(p.tenor, p.rate + (bump_bp / 10_000.0 if j == index else 0.0))
             for j, p in enumerate(curve.pillars)
         ]
-        bumped, _ = dirty_price_on_curve(termsheet, settlement, build_curve(shifted, kind="zero"))
+        bumped, _ = dirty_price_on_curve(
+            termsheet, settlement, build_curve(shifted, kind="zero", interp=curve.interp)
+        )
         result[pillar.tenor] = (bumped - base) * 100.0
     return result
 

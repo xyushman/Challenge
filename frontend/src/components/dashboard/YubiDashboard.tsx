@@ -22,6 +22,8 @@ import { apiFetch } from "@/lib/api";
 import {
   DEFAULT_BOND,
   type BondPayload,
+  type CurvePreviewResponse,
+  type IssuanceResponse,
   type MetaResponse,
   type PortfolioBookResponse,
   type PriceResponse,
@@ -67,6 +69,15 @@ export default function YubiDashboard({
   const [book, setBook] = useState<PortfolioBookResponse | null>(null);
   const [pfQuery, setPfQuery] = useState("");
   const [scenarios, setScenarios] = useState<ScenariosResponse | null>(null);
+  const [curveInterp, setCurveInterp] = useState<"linear_zero" | "log_df">("linear_zero");
+  const [curveKind, setCurveKind] = useState<"zero" | "par">("zero");
+  const [curvePreview, setCurvePreview] = useState<CurvePreviewResponse | null>(null);
+
+  const [targetSize, setTargetSize] = useState(1000);
+  const [refSpreadBp, setRefSpreadBp] = useState(75);
+  const [spreadElasticity, setSpreadElasticity] = useState(1.4);
+  const [issuance, setIssuance] = useState<IssuanceResponse | null>(null);
+  const [issuanceBusy, setIssuanceBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -87,7 +98,7 @@ export default function YubiDashboard({
     };
   }, []);
 
-  const runPrice = async (targetBond = bond) => {
+  const runPrice = async (targetBond = bond, interp = curveInterp, kind = curveKind) => {
     setPricingBusy(true);
     setPriceErr(null);
     try {
@@ -96,7 +107,18 @@ export default function YubiDashboard({
         settlement,
         include_sensitivity: true,
       };
-      if (source === "curve") payload.spread = spreadBp / 10000;
+      if (source === "curve") {
+        payload.spread = spreadBp / 10000;
+        if (meta?.curve.points?.length) {
+          payload.curve = {
+            points: meta.curve.points,
+            kind,
+            label: meta.curve.label,
+            interp,
+            par_frequency: kind === "par" ? 2 : 1,
+          };
+        }
+      }
       if (source === "yield") payload.yield_rate = yieldInput / 100;
       if (source === "price") payload.clean_price = cleanInput;
       const res = await apiFetch<PriceResponse>("/api/price", {
@@ -112,9 +134,60 @@ export default function YubiDashboard({
   };
 
   useEffect(() => {
+    if (!meta?.curve.points?.length) return;
+    apiFetch<CurvePreviewResponse>("/api/curve", {
+      method: "POST",
+      body: JSON.stringify({
+        points: meta.curve.points,
+        kind: curveKind,
+        label: meta.curve.label,
+        interp: curveInterp,
+        par_frequency: curveKind === "par" ? 2 : 1,
+      }),
+    })
+      .then((res) => setCurvePreview(res))
+      .catch(() => null);
+  }, [meta, curveInterp, curveKind]);
+
+  const runIssuance = async (
+    targetBond = bond,
+    tSize = targetSize,
+    rSpread = refSpreadBp,
+    elast = spreadElasticity
+  ) => {
+    setIssuanceBusy(true);
+    try {
+      const res = await apiFetch<IssuanceResponse>("/api/issuance", {
+        method: "POST",
+        body: JSON.stringify({
+          bond: targetBond,
+          settlement,
+          target_size: tSize,
+          reference_spread_bp: rSpread,
+          reference_demand: tSize * 1.25,
+          elasticity: elast,
+          model: "constant",
+        }),
+      });
+      setIssuance(res);
+    } catch {
+      setIssuance(null);
+    } finally {
+      setIssuanceBusy(false);
+    }
+  };
+
+  useEffect(() => {
     runPrice(bond);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source]);
+  }, [source, curveInterp, curveKind]);
+
+  useEffect(() => {
+    if (tab === "scenarios") {
+      runIssuance(bond);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   const filteredRows = useMemo(() => {
     const rows = book?.rows ?? [];
@@ -144,75 +217,74 @@ export default function YubiDashboard({
   const kpiCards =
     tab === "portfolio" && book
       ? [
-          {
-            label: "Market value",
-            val: `$${Math.round(book.market_value).toLocaleString("en-US")}`,
-            sub: `${Math.round(book.total_face).toLocaleString("en-US")} face`,
-            cls: "bg-[#a9d2f1] text-[#14202a]",
-          },
-          {
-            label: "Weighted YTM",
-            val: `${(book.weighted_ytm * 100).toFixed(3)}%`,
-            sub: "MV-weighted",
-            cls: "bg-[#a7e1ca] text-[#14202a]",
-          },
-          {
-            label: "Mod. duration",
-            val: `${book.weighted_mod_duration.toFixed(3)}y`,
-            sub: "Book sensitivity",
-            cls: "bg-[#f1e08f] text-[#14202a]",
-          },
-          {
-            label: "Portfolio DV01",
-            val: book.total_dv01.toFixed(2),
-            sub: "Per 1bp shift",
-            cls: "bg-[#f6b4a3] text-[#14202a]",
-          },
-          {
-            label: "Avg clean price",
-            val: book.weighted_clean.toFixed(3),
-            sub: book.curve || "INR Benchmark",
-            cls: "bg-[#1f4d6a] text-[#f3f7f8]",
-          },
-        ]
+        {
+          label: "Market value",
+          val: `$${Math.round(book.market_value).toLocaleString("en-US")}`,
+          sub: `${Math.round(book.total_face).toLocaleString("en-US")} face`,
+          cls: "bg-[#a9d2f1] text-[#14202a]",
+        },
+        {
+          label: "Weighted YTM",
+          val: `${(book.weighted_ytm * 100).toFixed(3)}%`,
+          sub: "MV-weighted",
+          cls: "bg-[#a7e1ca] text-[#14202a]",
+        },
+        {
+          label: "Mod. duration",
+          val: `${book.weighted_mod_duration.toFixed(3)}y`,
+          sub: "Book sensitivity",
+          cls: "bg-[#f1e08f] text-[#14202a]",
+        },
+        {
+          label: "Portfolio DV01",
+          val: book.total_dv01.toFixed(2),
+          sub: "Per 1bp shift",
+          cls: "bg-[#f6b4a3] text-[#14202a]",
+        },
+        {
+          label: "Avg clean price",
+          val: book.weighted_clean.toFixed(3),
+          sub: book.curve || "INR Benchmark",
+          cls: "bg-[#1f4d6a] text-[#f3f7f8]",
+        },
+      ]
       : [
-          {
-            label: "Clean price",
-            val: pricing ? pricing.clean_price.toFixed(4) : "—",
-            sub: pricing ? `${pricing.currency} · ${pricing.settlement}` : "Valuation",
-            cls: "bg-[#a9d2f1] text-[#14202a]",
-          },
-          {
-            label: "Yield to maturity",
-            val: pricing ? `${(pricing.yield * 100).toFixed(3)}%` : "—",
-            sub: "Street annualized",
-            cls: "bg-[#a7e1ca] text-[#14202a]",
-          },
-          {
-            label: "Mod. duration",
-            val: pricing ? `${pricing.mod_duration.toFixed(3)}y` : "—",
-            sub: "First-order risk",
-            cls: "bg-[#f1e08f] text-[#14202a]",
-          },
-          {
-            label: "DV01 / 100",
-            val: pricing ? pricing.dv01.toFixed(4) : "—",
-            sub: "Parallel 1bp",
-            cls: "bg-[#f6b4a3] text-[#14202a]",
-          },
-          {
-            label: "Convexity",
-            val: pricing ? pricing.convexity.toFixed(2) : "—",
-            sub: pricing ? `${pricing.cashflows.length} future flows` : "Curvature",
-            cls: "bg-[#1f4d6a] text-[#f3f7f8]",
-          },
-        ];
+        {
+          label: "Clean price",
+          val: pricing ? pricing.clean_price.toFixed(4) : "—",
+          sub: pricing ? `${pricing.currency} · ${pricing.settlement}` : "Valuation",
+          cls: "bg-[#a9d2f1] text-[#14202a]",
+        },
+        {
+          label: "Yield to maturity",
+          val: pricing ? `${(pricing.yield * 100).toFixed(3)}%` : "—",
+          sub: "Street annualized",
+          cls: "bg-[#a7e1ca] text-[#14202a]",
+        },
+        {
+          label: "Mod. duration",
+          val: pricing ? `${pricing.mod_duration.toFixed(3)}y` : "—",
+          sub: "First-order risk",
+          cls: "bg-[#f1e08f] text-[#14202a]",
+        },
+        {
+          label: "DV01 / 100",
+          val: pricing ? pricing.dv01.toFixed(4) : "—",
+          sub: "Parallel 1bp",
+          cls: "bg-[#f6b4a3] text-[#14202a]",
+        },
+        {
+          label: "Convexity",
+          val: pricing ? pricing.convexity.toFixed(2) : "—",
+          sub: pricing ? `${pricing.cashflows.length} future flows` : "Curvature",
+          cls: "bg-[#1f4d6a] text-[#f3f7f8]",
+        },
+      ];
 
   return (
     <div
-      className={`relative isolate min-h-screen overflow-x-clip transition-colors ${
-        dark ? "bg-[#0c1216] text-[#e8eef1]" : "bg-[#e6ecef] text-[#14202a]"
-      }`}
+      className={`relative isolate min-h-screen overflow-x-clip transition-colors ${dark ? "bg-[#0c1216] text-[#e8eef1]" : "bg-[#e6ecef] text-[#14202a]"
+        }`}
     >
       {/* Corbel ambient mesh backdrop */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
@@ -270,9 +342,8 @@ export default function YubiDashboard({
               onClick={() => onChangeTab(item.id)}
               aria-current={active ? "page" : undefined}
               aria-label={item.label}
-              className={`group relative grid h-11 w-11 place-items-center rounded-full transition ${
-                active ? "bg-white/15 opacity-100" : "opacity-75 hover:bg-white/15 hover:opacity-100"
-              }`}
+              className={`group relative grid h-11 w-11 place-items-center rounded-full transition ${active ? "bg-white/15 opacity-100" : "opacity-75 hover:bg-white/15 hover:opacity-100"
+                }`}
             >
               <Icon className="h-[18px] w-[18px]" />
               {active && (
@@ -353,13 +424,12 @@ export default function YubiDashboard({
                   key={t.id}
                   type="button"
                   onClick={() => onChangeTab(t.id)}
-                  className={`rounded-full px-4 py-2 text-[13.5px] font-semibold transition ${
-                    active
+                  className={`rounded-full px-4 py-2 text-[13.5px] font-semibold transition ${active
                       ? dark
                         ? "bg-[#e8eef1] text-[#0f171c]"
                         : "bg-[#14202a] text-[#f3f7f8]"
                       : "opacity-70 hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-                  }`}
+                    }`}
                 >
                   {t.label}
                 </button>
@@ -379,9 +449,8 @@ export default function YubiDashboard({
               type="button"
               onClick={() => runPrice(bond)}
               disabled={pricingBusy}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition sm:px-4 ${
-                dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
-              }`}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition sm:px-4 ${dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
+                }`}
             >
               <Check className="h-3.5 w-3.5" />
               <span>{pricingBusy ? "Pricing…" : "Run pricing"}</span>
@@ -398,9 +467,8 @@ export default function YubiDashboard({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: i * 0.05 }}
               whileHover={{ y: -3 }}
-              className={`rounded-[22px] p-5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.42),0_20px_40px_-28px_rgba(20,40,56,0.35)] ${k.cls} ${
-                i === 4 ? "col-span-2 md:col-span-1" : ""
-              }`}
+              className={`rounded-[22px] p-5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.42),0_20px_40px_-28px_rgba(20,40,56,0.35)] ${k.cls} ${i === 4 ? "col-span-2 md:col-span-1" : ""
+                }`}
             >
               <div className="text-[12.5px] font-semibold opacity-75">{k.label}</div>
               <div className="mt-2 font-mono text-[24px] font-semibold leading-tight tracking-tight">{k.val}</div>
@@ -514,13 +582,12 @@ export default function YubiDashboard({
                         key={s}
                         type="button"
                         onClick={() => setSource(s)}
-                        className={`rounded-full py-1.5 text-xs font-semibold capitalize transition ${
-                          source === s
+                        className={`rounded-full py-1.5 text-xs font-semibold capitalize transition ${source === s
                             ? dark
                               ? "bg-white/20 text-white"
                               : "bg-white text-[#14202a] shadow-xs"
                             : "opacity-65 hover:opacity-100"
-                        }`}
+                          }`}
                       >
                         {s}
                       </button>
@@ -573,9 +640,8 @@ export default function YubiDashboard({
                 <button
                   type="button"
                   onClick={() => runPrice(bond)}
-                  className={`mt-1 h-10 w-full rounded-full text-sm font-semibold transition ${
-                    dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
-                  }`}
+                  className={`mt-1 h-10 w-full rounded-full text-sm font-semibold transition ${dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
+                    }`}
                 >
                   {pricingBusy ? "Calculating…" : "Price instrument"}
                 </button>
@@ -593,13 +659,49 @@ export default function YubiDashboard({
                       {pricing ? `${pricing.isin} · Dirty ${pricing.dirty_price.toFixed(4)} · Accrued ${pricing.accrued.toFixed(4)}` : "Zero curve"}
                     </h2>
                   </div>
-                  <span className="rounded-full bg-[#d6e8f5] px-3 py-1 text-xs font-semibold text-[#1d5578]">
-                    {meta?.curve.label ?? "INR Benchmark"}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setCurveKind(curveKind === "zero" ? "par" : "zero")}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${dark ? "bg-white/10 hover:bg-white/20" : "bg-black/5 hover:bg-black/10"
+                        }`}
+                    >
+                      {curveKind === "zero" ? "Zero input" : "Par (2x bootstrap)"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurveInterp(curveInterp === "linear_zero" ? "log_df" : "linear_zero")}
+                      className="rounded-full bg-[#d6e8f5] px-2.5 py-1 text-[11px] font-semibold text-[#1d5578] transition hover:opacity-90"
+                    >
+                      {curveInterp === "linear_zero" ? "Linear zero" : "Log-DF (flat fwd)"}
+                    </button>
+                  </div>
                 </div>
                 <div className="mt-3">
-                  <CurveSparkline points={meta?.curve.points ?? []} dark={dark} />
+                  <CurveSparkline points={curvePreview?.points ?? meta?.curve.points ?? []} dark={dark} />
                 </div>
+                {pricing?.invariants && (
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-black/5 pt-3 text-[11px] dark:border-white/5">
+                    <div>
+                      <span className="block opacity-60">|Dirty − (Clean+Acc)|</span>
+                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                        {pricing.invariants.clean_accrued_gap.toExponential(1)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block opacity-60">|YTM round-trip|</span>
+                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                        {pricing.invariants.roundtrip_dirty_gap.toExponential(1)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block opacity-60">|Analytic vs ±1bp DV01|</span>
+                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                        {pricing.invariants.dv01_relative_error.toExponential(1)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </section>
 
               <section className={`overflow-hidden rounded-[22px] ${glassPane}`}>
@@ -706,45 +808,151 @@ export default function YubiDashboard({
           </section>
         )}
 
-        {/* Scenarios Tab */}
+        {/* Scenarios & Primary Issuance Tab */}
         {tab === "scenarios" && (
-          <section className={`mt-4 rounded-[22px] p-5 ${glassPane}`}>
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-semibold">Parallel curve shock ladder</h2>
-                <p className="text-xs opacity-65">Instantaneous portfolio P&amp;L across ±100 bp parallel shifts</p>
+          <div className="mt-4 grid gap-4">
+            <section className={`rounded-[22px] p-5 ${glassPane}`}>
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-semibold">Parallel curve shock ladder</h2>
+                  <p className="text-xs opacity-65">
+                    Instantaneous portfolio P&amp;L across ±100 bp parallel shifts
+                    {scenarios ? ` · Base MV ${Math.round(scenarios.base_market_value).toLocaleString("en-US")}` : ""}
+                  </p>
+                </div>
+                <BarChart3 className="h-5 w-5 opacity-60" />
               </div>
-              <BarChart3 className="h-5 w-5 opacity-60" />
-            </div>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {(scenarios?.shocks ?? []).map((sh) => {
-                const up = sh.pnl >= 0;
-                return (
-                  <div
-                    key={sh.shock_bp}
-                    className={`rounded-2xl p-4 ${
-                      sh.shock_bp === 0
-                        ? "bg-[#a9d2f1] text-[#14202a]"
-                        : up
-                          ? "bg-[#a7e1ca]/80 text-[#14202a]"
-                          : "bg-[#f6b4a3]/80 text-[#14202a]"
-                    }`}
-                  >
-                    <div className="text-xs font-semibold opacity-75">
-                      {sh.shock_bp > 0 ? `+${sh.shock_bp} bp` : `${sh.shock_bp} bp`}
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {(scenarios?.columns ?? []).map((sh) => {
+                  const up = sh.delta >= 0;
+                  return (
+                    <div
+                      key={sh.shock_bp}
+                      className={`rounded-2xl p-4 ${sh.shock_bp === 0
+                          ? "bg-[#a9d2f1] text-[#14202a]"
+                          : up
+                            ? "bg-[#a7e1ca]/85 text-[#14202a]"
+                            : "bg-[#f6b4a3]/85 text-[#14202a]"
+                        }`}
+                    >
+                      <div className="text-xs font-semibold opacity-75">
+                        {sh.shock_bp > 0 ? `+${sh.shock_bp} bp` : `${sh.shock_bp} bp`}
+                      </div>
+                      <div className="mt-1 font-mono text-xl font-semibold">
+                        {sh.delta >= 0 ? "+" : ""}
+                        {sh.delta.toLocaleString("en-US", { maximumFractionDigits: 2 })}
+                      </div>
+                      <div className="mt-1 text-xs opacity-75">
+                        MV {sh.market_value.toLocaleString("en-US", { maximumFractionDigits: 0 })} ({sh.delta_pct >= 0 ? "+" : ""}{sh.delta_pct.toFixed(2)}%)
+                      </div>
                     </div>
-                    <div className="mt-1 font-mono text-xl font-semibold">
-                      {sh.pnl >= 0 ? "+" : ""}
-                      {sh.pnl.toLocaleString("en-US", { maximumFractionDigits: 2 })}
-                    </div>
-                    <div className="mt-1 text-xs opacity-75">
-                      MV {sh.market_value.toLocaleString("en-US", { maximumFractionDigits: 0 })} ({(sh.pnl_pct * 100).toFixed(2)}%)
-                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className={`rounded-[22px] p-5 ${glassPane}`}>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider opacity-60">
+                    Price elasticity overlay
                   </div>
-                );
-              })}
-            </div>
-          </section>
+                  <h2 className="text-base font-semibold">Primary issuance book-building ({bond.name || bond.isin})</h2>
+                </div>
+                {issuance && (
+                  <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                    <span className="rounded-full bg-[#a7e1ca] px-3 py-1 text-[#14202a]">
+                      Clearing +{issuance.clearing_spread_bp.toFixed(1)} bp
+                    </span>
+                    <span className="rounded-full bg-[#a9d2f1] px-3 py-1 text-[#14202a]">
+                      Clean {issuance.clearing_clean_price.toFixed(3)} · Yield {(issuance.clearing_yield * 100).toFixed(3)}%
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mb-4 grid gap-3 sm:grid-cols-4">
+                <label className="grid gap-1 text-xs">
+                  <span className="font-semibold opacity-70">Target size (Cr)</span>
+                  <input
+                    type="number"
+                    className={glassInput}
+                    value={targetSize}
+                    onChange={(e) => setTargetSize(Math.max(10, Number(e.target.value)))}
+                  />
+                </label>
+                <label className="grid gap-1 text-xs">
+                  <span className="font-semibold opacity-70">Ref spread (bp)</span>
+                  <input
+                    type="number"
+                    className={glassInput}
+                    value={refSpreadBp}
+                    onChange={(e) => setRefSpreadBp(Math.max(5, Number(e.target.value)))}
+                  />
+                </label>
+                <label className="grid gap-1 text-xs">
+                  <span className="font-semibold opacity-70">Spread elasticity</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    className={glassInput}
+                    value={spreadElasticity}
+                    onChange={(e) => setSpreadElasticity(Math.max(0.1, Number(e.target.value)))}
+                  />
+                </label>
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    disabled={issuanceBusy}
+                    onClick={() => runIssuance(bond, targetSize, refSpreadBp, spreadElasticity)}
+                    className={`h-10 w-full rounded-full text-xs font-semibold transition ${dark ? "bg-[#e8eef1] text-[#0f171c]" : "bg-[#14202a] text-[#f3f7f8]"
+                      }`}
+                  >
+                    {issuanceBusy ? "Simulating…" : "Solve clearing spread"}
+                  </button>
+                </div>
+              </div>
+
+              {issuance && (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead className="bg-black/[0.03] text-[11px] uppercase tracking-wider opacity-65 dark:bg-white/[0.04]">
+                      <tr>
+                        <th className="px-4 py-2 font-semibold">Spread</th>
+                        <th className="px-3 py-2 text-right font-semibold">Clean</th>
+                        <th className="px-3 py-2 text-right font-semibold">All-in YTM</th>
+                        <th className="px-3 py-2 text-right font-semibold">Book demand</th>
+                        <th className="px-3 py-2 text-right font-semibold">Cover</th>
+                        <th className="px-4 py-2 text-right font-semibold">Proceeds</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {issuance.ladder.map((row) => (
+                        <tr
+                          key={row.spread_bp}
+                          className="border-t border-black/5 dark:border-white/5"
+                        >
+                          <td className="px-4 py-2 font-mono font-semibold">+{row.spread_bp} bp</td>
+                          <td className="px-3 py-2 text-right font-mono">{row.clean_price.toFixed(3)}</td>
+                          <td className="px-3 py-2 text-right font-mono">{(row.yield * 100).toFixed(3)}%</td>
+                          <td className="px-3 py-2 text-right font-mono">{row.demand.toFixed(1)} Cr</td>
+                          <td
+                            className={`px-3 py-2 text-right font-mono font-semibold ${row.subscription_x >= 1
+                                ? "text-emerald-700 dark:text-emerald-300"
+                                : "text-rose-700 dark:text-rose-300"
+                              }`}
+                          >
+                            {row.subscription_x.toFixed(2)}×
+                          </td>
+                          <td className="px-4 py-2 text-right font-mono">{row.proceeds.toFixed(1)} Cr</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
         )}
       </div>
     </div>

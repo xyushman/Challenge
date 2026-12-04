@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
 from .calendar import Calendar, add_months, is_last_day_of_month
 from .errors import ValidationError
@@ -72,11 +73,32 @@ def generate_schedule(
     eom: bool = False,
     first_coupon_date: date | None = None,
 ) -> tuple[CouponPeriod, ...]:
-    """Build the coupon schedule for a vanilla or stub bond."""
+    """Build the coupon schedule for a vanilla or stub bond (bounded LRU cached)."""
+    return _generate_schedule_cached(
+        issue_date,
+        maturity_date,
+        int(frequency),
+        calendar,
+        business_day_convention,
+        eom,
+        first_coupon_date,
+    )
+
+
+@lru_cache(maxsize=2048)
+def _generate_schedule_cached(
+    issue_date: date,
+    maturity_date: date,
+    frequency_int: int,
+    calendar: Calendar,
+    business_day_convention: BusinessDayConvention,
+    eom: bool,
+    first_coupon_date: date | None,
+) -> tuple[CouponPeriod, ...]:
     if issue_date >= maturity_date:
         raise ValidationError("issue_date must precede maturity_date")
 
-    freq = Frequency(int(frequency))
+    freq = Frequency(frequency_int)
     step = freq.months
     eom_rule = eom and is_last_day_of_month(maturity_date)
 

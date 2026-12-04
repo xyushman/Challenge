@@ -2,44 +2,42 @@ Submission Header: Problem 1 – High-Precision Bond Pricing Engine
 Candidate Name: [Full Name]
 Institution & Roll Identifier: [College Name | Roll Number]
 GitHub Repository Link: https://github.com/xyushman/Challenge
-Target Commit Hash: 2a5d7768a14e66111b0bf19f62d4c1f7f5d05634
+Target Commit Hash: [Run git rev-parse HEAD after final commit]
 
 ## 1. Problem Definition
 
-Build a production-grade engine that prices fixed-income instruments with auditable precision across real market conventions. It must ingest term sheets and curves, support clean/dirty pricing, yield solving, bootstrapping, risk and portfolios, and run end to end with one command under three minutes.
+Build a deterministic, high-throughput engine that prices fixed-income instruments with auditable precision across real market conventions. It must ingest term sheets and yield curves, support clean/dirty pricing, yield solving, par bootstrapping, risk metrics, portfolio scenarios, and primary-issuance elasticity, and run end to end with one command under three minutes.
 
 ## 2. Solution Approach with usecase
 
-An analyst opens the console, loads the sample book or enters a term sheet, chooses a source (zero curve, yield or market clean price), and clicks Price. The engine validates conventions, builds the schedule and cash flows, discounts them, and returns clean/dirty price, accrued interest, yield, duration, convexity, DV01 and a dated cash-flow table. Portfolio, Scenarios and Curve Lab expose book aggregates, parallel shocks and pillar edits.
+An analyst loads the sample INR book or edits a term sheet, chooses a valuation source (zero/par curve with `linear_zero` or `log_df` interpolation, street yield, or clean price), and inspects clean/dirty price, accrued interest, YTM, duration, convexity, DV01, dated cash flows, and live mathematical invariant checks. Portfolio, Scenarios, and Primary Issuance tabs expose book aggregates, parallel shocks, and a spread-driven order-book simulator solving the minimum clearing spread for a target issue size.
 
-Trade-offs: exact rational arithmetic for calendars and day counts but float64 in the discount loop; a hand-written solver instead of QuantLib/SciPy to keep the runtime hermetic; one stateless engine shared by HTTP, CLI and CSV.
+Trade-offs: exact rational (`Fraction`/`Decimal`) math for schedules, coupons, and day counts paired with `float64` discounting; a safeguarded hand-written solver over external C++ runtime dependencies for portability; stateless execution across HTTP, CLI, and CSV.
 
 ## 3. User Interface Design
 
-A single-page console with no CDN or build step: hand-written HTML, CSS, inline SVG and vanilla JavaScript. Views cover the console, portfolio, scenario ladder, curve editor and API reference. Accessible labels and a dark visual system keep dense data legible. Charts render engine output; nothing is hardcoded.
+A React 19, TypeScript, Tailwind CSS v4, and Motion single-page application in `frontend/` (with KaTeX formula rendering and a light/dark glassmorphic theme), compiled via Vite into `frontend/dist` and served by FastAPI (`Dockerfile` Stage 1 + Vercel static CDN), with `src/yubi_bond/web/` retained as a zero-build fallback. Views cover Landing, Pricing Console, Curve Lab (`zero`/`par`, `linear_zero`/`log_df`), 12-bond Portfolio, Shock Ladder, and Issuance Book-Building. All figures derive directly from live API responses.
 
 ## 4. System Architecture & Technical Approach
 
-Hexagonal layers: pure domain (schedule, day count, cash flow, curve, pricing, risk), application services, and adapters (FastAPI, CSV, CLI). Price is
-
-P = Σ CF_i / (1 + y/f)^(w + k_i),
-
-where w is the remaining fraction of the current coupon period and k_i the offset from the settlement period. Curve mode discounts with exp(-z(t)·t) on an ACT/365F grid; par inputs bootstrap sequentially. Duration, convexity and DV01 are analytic, with DV01 cross-checked by a ±1 bp reprice. A safeguarded Newton solver with a finite bracket and bisection fallback guarantees convergence. Schedule and cash-flow construction run once per instrument and thread through every stage, removing nine redundant schedule builds per price.
+Hexagonal layers: pure domain (`schedule`, `daycount`, `cashflow`, `curve`, `pricing`, `risk`, `elasticity`), application services, and adapters (`FastAPI`, `CSV`, `CLI`). Street yield mode discounts each flow by `(1 + y/f)^(w + k_i)`. Curve mode supports `zero` or `par` inputs (configurable `par_frequency`, including semi-annual G-Secs) with `linear_zero` or `log_df` (piecewise-constant forward rates) interpolation. Schedules are cached via bounded `lru_cache(maxsize=2048)` over immutable term-sheet keys. Risk computes analytic duration/convexity/DV01, ±1 bp numerical DV01 cross-checks, and key-rate contributions. Primary-issuance spread elasticity (`SpreadDemandCurve`) consumes `price_bond` in the service layer without touching pricing math.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-Guaranteed: clean = dirty − accrued; yield round-trip ≤ 1e-12; par prices at 100; zero-coupon matches the closed form; price decreases monotonically with yield; analytic and numerical DV01 agree to 1e-7 relative; flows reconcile to dirty price. The engine is stateless and request-isolated; shared state is one atomic counter. Tests cover EOM rules, short/long stubs, leap days, zero coupons, odd first periods, unsorted/duplicate pillars, negative-yield brackets, unknown calendars/columns, non-finite inputs and API/CLI/CSV parity. 91 tests (unit, Hypothesis, golden, adversarial, integration) pass; ruff and mypy are clean.
+Verified invariants: `dirty - clean == accrued`; YTM round-trip `<= 1e-10`; par and semi-annual par bootstrap match par; zero-coupon matches closed form; `log_df` produces constant intra-segment forwards; price is strictly monotone in yield; analytic vs ±1 bp DV01 agree; flows sum to dirty price; bit-identical checksums across sequential and `ProcessPoolExecutor` multi-worker runs. Tests cover EOM, short/long stubs, leap days, zero coupons, amortization, bad inputs, and HTTP/CLI/CSV parity (`104` tests passing; `ruff` and `mypy --strict` clean).
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Environment: Windows 11, Intel i7-13650HX (14 cores/20 threads), Python 3.12.16, single process, no GPU. Synthetic book: 20,000 seeded INR bonds, 2–30 years, four conventions, flat curve. After removing repeated schedule builds and tightening the solver start: p50 677 µs, p95 2.55 ms, p99 4.14 ms, 1,068 bonds/s (18.7 s for 20,000), 6.0× faster than the first profile. The 12-bond sample prices in 3.3 ms in Docker. Cold build 22.9 s, default run 1.4 s, well inside three minutes.
+Environment: Windows 11, Python 3.12.16, 20,000 seeded INR bonds (2–30y, four conventions, benchmark curve). With schedule caching enabled: single-worker p50 `295.0 us`, p95 `1.12 ms`, p99 `1.91 ms`, throughput `2,355.6 bonds/s` (`8.49 s` wall); 4-worker `ProcessPoolExecutor` p50 `261.1 us`, p95 `1.08 ms`, p99 `1.71 ms`, throughput `7,860.1 bonds/s` (`2.54 s` wall, identical checksum `2022835.674706`).
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Pure Python with Decimal/Fraction buys auditability and exact convention math at the cost of throughput; float64 is confined to analytics. The single-node in-memory design is simple and deterministic but shares no caches across processes. At 10× (200,000 bonds) the bottlenecks are schedule/flow construction, Decimal-to-float conversion and Python call overhead in the discount loop. Remediation: cache schedules by term-sheet hash, vectorise discounting with NumPy, shard across processes, stream CSV, and move the hot loop to PyO3/Rust if needed.
+Pure Python with `Decimal`/`Fraction` maximizes auditability at the cost of per-bond Python object overhead. Schedule `lru_cache` accelerates repeated conventions 2.2× single-threaded and multi-process sharding scales to `7.86k bonds/s`. At 10× (200,000+ bonds) or cross-node bursts, `Decimal`-to-float conversion and IPC serialization dominate; next steps are vectorized NumPy discounting or PyO3 batch kernels plus chunked CSV/Arrow streaming.
 
 ## 8. AI Assistance Audit Log
 
-Tools: the OpenCode coding agent (Big Pickle) for scaffolding, implementation, test generation, profiling and review; Python, uv, ruff, mypy and pytest as deterministic local tooling. No AI runs at request time.
+Tools: OpenCode and Antigravity AI coding agents alongside deterministic local checks (`pytest`, `Hypothesis`, `ruff`, `mypy --strict`). No AI executes at runtime.
 
-Real incident: the agent assigned each cash flow's discount exponent from its position in the filtered future-flow list. That is only correct on a coupon date. For a mid-period settlement the first flow got exponent w instead of w + 1 and every later flow shifted one period, so prices were wrong wherever a coupon had accrued. The cash-flow reconciliation property test and par-bond golden test exposed it. Diagnosis: exponents belong to the payment schedule, not the filtered list. Fix: locate the settlement period in the full schedule, count periods forward from that index and add w; off-schedule amortisation falls back to an ACT/365F fraction. A second incident — comparing analytic yield DV01 with a zero-curve bump — showed a fictitious gap until numerical DV01 was redefined as a ±1 bp yield reprice, with a separate curve DV01.
+Incidents & fixes:
+1. Initial agent pricing assigned discount exponents from filtered future cash-flow indices (`w, w+1, ...`), mispricing mid-period zero/amortising bonds when coupons had already accrued; caught by cash-flow reconciliation property tests and fixed by indexing exponents against the full `TermSheet` schedule.
+2. Initial React dashboard type mappings read `scenarios.shocks`/`pnl` instead of backend `columns`/`delta`/`delta_pct`, leaving the Scenarios view empty until schema alignment and API/UI verification caught and fixed the mismatch.

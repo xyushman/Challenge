@@ -12,7 +12,8 @@ import statistics
 import sys
 import time
 from collections.abc import Sequence
-from datetime import datetime
+from concurrent.futures import ProcessPoolExecutor
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +50,7 @@ def _build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--count", type=int, default=10_000)
     bench.add_argument("--seed", type=int, default=20261203)
     bench.add_argument("--settlement", default="2026-12-05")
+    bench.add_argument("--workers", type=int, default=1)
     bench.add_argument("--out", default="benchmarks/results/latest.json")
 
     validate = sub.add_parser("validate", help="validate an input book and curve")
@@ -109,12 +111,25 @@ def _percentile(values: Sequence[float], fraction: float) -> float:
     return ordered[index]
 
 
+def _bench_chunk(task: tuple[list[Any], date, Any]) -> tuple[list[float], float]:
+    chunk, settlement, curve = task
+    timings: list[float] = []
+    total = 0.0
+    for bond in chunk:
+        tick = time.perf_counter()
+        result = price_bond(bond, settlement, curve=curve)
+        timings.append((time.perf_counter() - tick) * 1e6)
+        total += result.dirty_price
+    return timings, total
+
+
 def _cmd_bench(args: argparse.Namespace) -> int:
     from ..config import default_curve
 
     curve = default_curve()
     settlement = parse_date(args.settlement)
     bonds = generate_book(args.count, seed=args.seed, as_of=settlement)
+    workers = max(1, int(args.workers))
 
     for bond in bonds[:200]:  # warm up caches and the interpreter
         price_bond(bond, settlement, curve=curve)
@@ -122,11 +137,15 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     timings: list[float] = []
     wall_start = time.perf_counter()
     total_value = 0.0
-    for bond in bonds:
-        tick = time.perf_counter()
-        result = price_bond(bond, settlement, curve=curve)
-        timings.append((time.perf_counter() - tick) * 1e6)
-        total_value += result.dirty_price
+    if workers == 1:
+        timings, total_value = _bench_chunk((bonds, settlement, curve))
+    else:
+        stride = max(1, (len(bonds) + workers - 1) // workers)
+        chunks = [(bonds[i : i + stride], settlement, curve) for i in range(0, len(bonds), stride)]
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            for chunk_timings, chunk_total in pool.map(_bench_chunk, chunks):
+                timings.extend(chunk_timings)
+                total_value += chunk_total
     wall = time.perf_counter() - wall_start
 
     report: dict[str, Any] = {
@@ -135,6 +154,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         "environment": {
             "python": sys.version.split()[0],
             "platform": sys.platform,
+            "workers": workers,
         },
         "workload": {
             "instruments": len(bonds),

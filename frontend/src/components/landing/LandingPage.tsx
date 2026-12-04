@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { GooeyButton } from "@/components/ui/gooey-button";
+import { Latex } from "@/components/ui/latex";
 import emblemDark from "@/assets/logo-emblem-dark.png";
 import emblemLight from "@/assets/logo-emblem-light.png";
 import wordmarkDark from "@/assets/logo-wordmark-dark.png";
@@ -449,9 +450,15 @@ export default function LandingPage({ theme, onToggleTheme, onOpenDashboard }: L
               transition={{ duration: 0.5, delay: 0.25, ease: EXPO }}
               className="mt-6 max-w-xl text-pretty text-[15.5px] leading-relaxed opacity-75 sm:text-[17px]"
             >
-              {auditOn
-                ? "Every accrual fraction, par-curve bootstrap, and clean-price round-trip reconciles to 1e-10 tolerance before reaching the float boundary."
-                : "Instant parallel curve shocks, street-yield solving, and 12-instrument portfolio DV01 ladders served by one stateless FastAPI engine."}
+              {auditOn ? (
+                <>
+                  Every accrual fraction, par-curve bootstrap, and clean-price round-trip reconciles to{" "}
+                  <Latex math="1 \times 10^{-10}" className="mx-0.5 align-baseline" /> tolerance before reaching the
+                  float boundary.
+                </>
+              ) : (
+                "Instant parallel curve shocks, street-yield solving, and 12-instrument portfolio DV01 ladders served by one stateless FastAPI engine."
+              )}
             </motion.p>
 
             {/* Primary GooeyButton + Secondary Corbel Pill CTA */}
@@ -552,7 +559,9 @@ export default function LandingPage({ theme, onToggleTheme, onOpenDashboard }: L
                 <span>Solver guarantee</span>
                 <ShieldCheck className="h-4 w-4" />
               </div>
-              <div className="mt-2 font-mono text-[26px] font-semibold tracking-tight">1e-10</div>
+              <div className="mt-2 font-mono text-[26px] font-semibold tracking-tight">
+                <Latex math="1 \times 10^{-10}" />
+              </div>
               <div className="mt-2 flex items-center justify-between border-t border-dashed border-black/15 pt-2.5 text-xs font-semibold opacity-75">
                 <span>Exact Fraction core</span>
                 <span>{meta?.day_counts.length ?? 9} day counts</span>
@@ -578,7 +587,7 @@ export default function LandingPage({ theme, onToggleTheme, onOpenDashboard }: L
               </div>
               <div className="mt-2 flex items-center justify-between border-t border-dashed border-black/15 pt-2.5 text-xs font-semibold opacity-75">
                 <span>Mod. duration</span>
-                <span>{previewPrice ? `${previewPrice.mod_duration.toFixed(2)} yrs` : "—"}</span>
+                <span>{previewPrice ? <Latex math={`${previewPrice.mod_duration.toFixed(2)}\\,\\mathrm{y}`} /> : "—"}</span>
               </div>
             </motion.button>
           </div>
@@ -702,7 +711,6 @@ export default function LandingPage({ theme, onToggleTheme, onOpenDashboard }: L
               ["01", "datetime.date", "Unadjusted accrual grid; rolled payment dates"],
               ["02", "fractions.Fraction", "Exact day-count & quasi-period stub ratios"],
               ["03", "decimal.Decimal", "Coupons & principal (ROUND_HALF_EVEN)"],
-              ["04", "float64 solver", "Bracketed Newton-bisection (1e-10 tol)"],
             ].map(([step, title, desc]) => (
               <div
                 key={step}
@@ -715,6 +723,15 @@ export default function LandingPage({ theme, onToggleTheme, onOpenDashboard }: L
                 <p className="mt-1 text-xs leading-relaxed opacity-70">{desc}</p>
               </div>
             ))}
+            <div className="rounded-[18px] bg-white/55 p-4 shadow-[inset_0_0_0_1px_rgba(20,32,42,0.07)] dark:bg-white/[0.05] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#d6e8f5] font-mono text-[11px] font-bold text-[#1d5578]">
+                04
+              </span>
+              <div className="mt-2.5 font-mono text-xs font-semibold">float64 solver</div>
+              <p className="mt-1 text-xs leading-relaxed opacity-70">
+                Bracketed Newton-bisection (<Latex math="1 \times 10^{-10}" className="align-baseline" /> tol)
+              </p>
+            </div>
           </div>
         </section>
 

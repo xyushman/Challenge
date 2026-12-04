@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    Yubi Bond Engine — Console Controller
    Token-aware SVG charts, View Transitions, Confirmation Snippets, Escaped DOM.
    ========================================================================== */
@@ -175,6 +175,23 @@
   /* --------------------------------------------------------------------- */
   /* Utilities                                                             */
   /* --------------------------------------------------------------------- */
+  function latex(math, display = false) {
+    if (window.katex && typeof window.katex.renderToString === "function") {
+      return window.katex.renderToString(math, { throwOnError: false, displayMode: display, strict: "ignore" });
+    }
+    return escapeHtml(math);
+  }
+
+  function renderLatex(root = document) {
+    if (!window.katex || typeof window.katex.render !== "function") return;
+    root.querySelectorAll("[data-latex]").forEach((el) => {
+      if (el.dataset.latexRendered === "1") return;
+      const math = el.getAttribute("data-latex") || "";
+      window.katex.render(math, el, { throwOnError: false, displayMode: el.hasAttribute("data-latex-display"), strict: "ignore" });
+      el.dataset.latexRendered = "1";
+    });
+  }
+
   function escapeHtml(value) {
     return String(value)
       .replaceAll("&", "&amp;")
@@ -647,7 +664,6 @@
     setText("#land-book-badge", `${book.rows.length} instruments · ${book.settlement || state.sampleAsOf}`);
     setText("#land-book-mv", money(book.market_value));
     setText("#land-book-ytm", pct(book.weighted_ytm, 2));
-    setText("#land-book-dv01", fmt(book.total_dv01, 2));
     animateNumber("#land-book-mv", Number(book.market_value), (v) => money(v));
     animateNumber("#land-book-ytm", Number(book.weighted_ytm), (v) => pct(v, 2));
     animateNumber("#land-book-dv01", Number(book.total_dv01), (v) => fmt(v, 2));
@@ -1282,7 +1298,7 @@
         foot: `<span class="kpi-delta ${dir}">${arrow}${fmt(vsPar, 3)}</span> vs face`,
       },
       { label: "Yield to maturity", value: pct(r.yield, 3), unit: "", foot: "Street annualized" },
-      { label: "Modified duration", value: fmt(r.mod_duration, 3), unit: "yrs", foot: "First-order risk" },
+      { label: "Modified duration", value: latex(`${fmt(r.mod_duration, 3)}\\,\\mathrm{y}`), valueHtml: true, foot: "First-order risk" },
       { label: "DV01", value: fmt(r.dv01, 4), unit: "", foot: "Per 100 face / 1bp" },
       { label: "Convexity", value: fmt(r.convexity, 2), unit: "", foot: "Curvature" },
     ];
@@ -1290,7 +1306,7 @@
       .map(
         (k) => `<div class="kpi">
           <div class="kpi-label">${escapeHtml(k.label)}</div>
-          <div class="kpi-value">${escapeHtml(k.value)}${k.unit ? `<span class="unit">${escapeHtml(k.unit)}</span>` : ""}</div>
+          <div class="kpi-value">${k.valueHtml ? k.value : escapeHtml(k.value)}${k.unit ? `<span class="unit">${escapeHtml(k.unit)}</span>` : ""}</div>
           <div class="kpi-foot">${k.foot}</div>
         </div>`
       )
@@ -1317,16 +1333,16 @@
     setText("#audit-flows", `${(r.cashflows || []).length} future`);
 
     const metrics = [
-      ["Macaulay dur.", `${fmt(r.mac_duration, 4)} yrs`],
-      ["Modified dur.", `${fmt(r.mod_duration, 4)} yrs`],
-      ["Convexity", fmt(r.convexity, 4)],
-      ["DV01", fmt(r.dv01, 6)],
+      ["Macaulay dur.", latex(`${fmt(r.mac_duration, 4)}\\,\\mathrm{y}`), true],
+      ["Modified dur.", latex(`${fmt(r.mod_duration, 4)}\\,\\mathrm{yrs}`), true],
+      ["Convexity", fmt(r.convexity, 4), false],
+      ["DV01", fmt(r.dv01, 6), false],
     ];
     $("#metrics").innerHTML = metrics
       .map(
-        ([label, value]) => `<div class="metric-card">
+        ([label, value, html]) => `<div class="metric-card">
           <span class="metric-label">${escapeHtml(label)}</span>
-          <span class="metric-value">${escapeHtml(value)}</span>
+          <span class="metric-value">${html ? value : escapeHtml(value)}</span>
         </div>`
       )
       .join("");
@@ -1347,6 +1363,7 @@
     setText("#curve-tag", `${state.resolvedZeroCurve.length} pillars`);
 
     renderSnap(currentBond, r);
+    renderLatex($("#kpis")); renderLatex($("#metrics"));
   }
 
   function renderCashflows(r) {
@@ -1764,7 +1781,7 @@
     const kpis = [
       { label: "Market value", value: money(book.market_value), unit: book.rows[0]?.currency || "", foot: `${money(book.total_face)} face` },
       { label: "Weighted YTM", value: pct(book.weighted_ytm, 3), unit: "", foot: "MV-weighted" },
-      { label: "Mod. duration", value: fmt(book.weighted_mod_duration, 3), unit: "yrs", foot: "Book sensitivity" },
+      { label: "Mod. duration", value: latex(`${fmt(book.weighted_mod_duration, 3)}\\,\\mathrm{y}`), valueHtml: true, foot: "Book sensitivity" },
       { label: "Portfolio DV01", value: fmt(book.total_dv01, 2), unit: "", foot: "Per 1bp shift" },
       { label: "Avg clean price", value: fmt(book.weighted_clean, 3), unit: "", foot: book.curve || "Benchmark" },
     ];
@@ -1772,7 +1789,7 @@
       .map(
         (k) => `<div class="kpi">
           <div class="kpi-label">${escapeHtml(k.label)}</div>
-          <div class="kpi-value">${escapeHtml(k.value)}${k.unit ? `<span class="unit">${escapeHtml(k.unit)}</span>` : ""}</div>
+          <div class="kpi-value">${k.valueHtml ? k.value : escapeHtml(k.value)}${k.unit ? `<span class="unit">${escapeHtml(k.unit)}</span>` : ""}</div>
           <div class="kpi-foot">${escapeHtml(k.foot)}</div>
         </div>`
       )

@@ -1,6 +1,19 @@
 # syntax=docker/dockerfile:1.7
 # ---------------------------------------------------------------------------
-# Stage 1 — build the wheel in an isolated environment
+# Stage 1 — build the React analytics console
+# ---------------------------------------------------------------------------
+FROM node:22-slim AS frontend-builder
+
+WORKDIR /frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend ./
+RUN npm run build
+
+# ---------------------------------------------------------------------------
+# Stage 2 — build the Python wheel in an isolated environment
 # ---------------------------------------------------------------------------
 FROM python:3.12-slim AS builder
 
@@ -15,7 +28,7 @@ COPY src ./src
 RUN pip wheel --no-deps --wheel-dir /wheels .
 
 # ---------------------------------------------------------------------------
-# Stage 2 — minimal, non-root runtime image
+# Stage 3 — minimal, non-root runtime image
 # ---------------------------------------------------------------------------
 FROM python:3.12-slim AS runtime
 
@@ -25,7 +38,8 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     YUBI_PORT=8000 \
-    YUBI_SAMPLE_DIR=/app/sample
+    YUBI_SAMPLE_DIR=/app/sample \
+    YUBI_FRONTEND_DIST=/app/frontend/dist
 
 WORKDIR /app
 
@@ -36,6 +50,7 @@ RUN pip install --require-hashes --no-deps -r requirements.lock
 COPY --from=builder /wheels /wheels
 RUN pip install --no-deps /wheels/*.whl && rm -rf /wheels
 
+COPY --from=frontend-builder /frontend/dist ./frontend/dist
 COPY sample ./sample
 
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app

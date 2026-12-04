@@ -104,6 +104,56 @@ class DemandCurve:
         return (new_price / self.reference_price - 1.0) * 100.0
 
 
+@dataclass(frozen=True, slots=True)
+class SpreadDemandCurve:
+    """Institutional book-building demand curve as a function of spread pickup (bps).
+
+    In primary corporate bond issuance, wider spread over the sovereign curve
+    increases investor order-book demand (``dQ / dSpread > 0``). Keeping this
+    separate lets the application layer pair it with ``price_bond`` to solve
+    the minimum clearing spread for a target issuance size without touching the
+    deterministic pricing core.
+    """
+
+    reference_spread_bp: float
+    reference_demand: float
+    elasticity: float
+    model: str = "constant"
+
+    def __post_init__(self) -> None:
+        if self.reference_spread_bp <= 0:
+            raise ValidationError("reference_spread_bp must be positive")
+        if self.reference_demand <= 0:
+            raise ValidationError("reference_demand must be positive")
+        if self.elasticity <= 0:
+            raise ValidationError("elasticity must be positive")
+        if self.model not in {"constant", "linear"}:
+            raise ValidationError("model must be 'constant' or 'linear'")
+
+    def demand_at(self, spread_bp: float) -> float:
+        if spread_bp <= 0:
+            return 0.0
+        ratio = spread_bp / self.reference_spread_bp
+        if self.model == "constant":
+            return float(self.reference_demand * (ratio**self.elasticity))
+        return max(
+            0.0,
+            self.reference_demand * (1.0 + self.elasticity * (ratio - 1.0)),
+        )
+
+    def clearing_spread_bp(self, target_size: float) -> float:
+        """Minimum credit spread (bps) at which order-book demand covers ``target_size``."""
+        if target_size <= 0:
+            raise ValidationError("target_size must be positive")
+        if self.model == "constant":
+            return float(
+                self.reference_spread_bp
+                * (target_size / self.reference_demand) ** (1.0 / self.elasticity)
+            )
+        rel = (target_size / self.reference_demand - 1.0) / self.elasticity + 1.0
+        return max(1e-6, float(self.reference_spread_bp * rel))
+
+
 def price_impact(
     demand: DemandCurve,
     *,

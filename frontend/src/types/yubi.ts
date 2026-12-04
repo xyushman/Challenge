@@ -42,20 +42,40 @@ export interface BondPayload {
 }
 
 export interface CashflowItem {
-  accrual_start?: string;
-  accrual_end?: string;
+  date: string;
   payment_date: string;
   coupon: number;
   principal: number;
+  total: number;
   discount_factor: number;
   present_value: number;
 }
 
 export interface SensitivityPoint {
-  shock_bp: number;
-  yield_rate: number;
-  clean_price: number;
-  price_change: number;
+  yield: number;
+  clean: number;
+}
+
+export interface PriceInvariants {
+  clean_accrued_gap: number;
+  roundtrip_dirty_gap: number;
+  dv01_relative_error: number;
+}
+
+export interface ForwardPoint {
+  start: number;
+  end: number;
+  zero_rate: number;
+  forward_rate: number;
+}
+
+export interface CurvePreviewResponse {
+  label: string;
+  kind: "zero" | "par";
+  interp: "linear_zero" | "log_df";
+  par_frequency: number;
+  points: CurvePoint[];
+  forwards: ForwardPoint[];
 }
 
 export interface PriceResponse {
@@ -73,6 +93,7 @@ export interface PriceResponse {
   convexity: number;
   warnings?: string[];
   cashflows: CashflowItem[];
+  invariants?: PriceInvariants;
   sensitivity?: SensitivityPoint[];
 }
 
@@ -101,16 +122,40 @@ export interface PortfolioBookResponse {
   curve_points?: CurvePoint[];
 }
 
-export interface ScenarioRow {
+export interface ScenarioColumn {
   shock_bp: number;
   market_value: number;
-  pnl: number;
-  pnl_pct: number;
+  delta: number;
+  delta_pct: number;
+  weighted_ytm: number;
 }
 
 export interface ScenariosResponse {
-  shocks: ScenarioRow[];
+  as_of: string;
+  base_market_value: number;
+  columns: ScenarioColumn[];
   curve_points?: CurvePoint[];
+}
+
+export interface IssuanceLadderPoint {
+  spread_bp: number;
+  clean_price: number;
+  dirty_price: number;
+  yield: number;
+  demand: number;
+  subscription_x: number;
+  proceeds: number;
+  dv01: number;
+}
+
+export interface IssuanceResponse {
+  target_size: number;
+  clearing_spread_bp: number;
+  clearing_clean_price: number;
+  clearing_dirty_price: number;
+  clearing_yield: number;
+  clearing_proceeds: number;
+  ladder: IssuanceLadderPoint[];
 }
 
 export const DEFAULT_BOND: BondPayload = {
