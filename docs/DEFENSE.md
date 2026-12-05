@@ -316,7 +316,7 @@ The current implementation is not claimed to be a million-bond service.
 Because the runtime image copies a committed Vite bundle and installs only
 hash-pinned Python wheels. There is no Node stage, no compiler stage, and no
 network at runtime. The base image is digest-pinned. Measured clean-clone build
-40.7 s and run 1.03 s; a final no-cache rebuild took 12.4 s plus 0.96 s run.
+40.7 s and run 1.03 s; a final no-cache rebuild took 13.8 s plus 1.39 s run.
 
 ### “What about security?”
 

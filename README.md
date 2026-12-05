@@ -25,7 +25,7 @@ Open <http://localhost:8000> for the console and
 | Throughput | **2,494.4 bonds/s** on 1 worker; **8,782.0 bonds/s** on 4 workers (20,000-bond stress book) |
 | Tail latency | 1 worker p50 **280.2 µs**, p99 **1,829.8 µs**; 4 workers p50 **219.1 µs**, p99 **1,543.6 µs** |
 | Determinism | identical checksum `2022835.674706` across sequential and 4-worker runs |
-| Container | clean-clone **40.7 s** build + **1.03 s** run = **41.7 s**; final no-cache rebuild **12.4 s** + **0.96 s** run (gate: 180 s) |
+| Container | clean-clone **40.7 s** build + **1.03 s** run = **41.7 s**; final no-cache rebuild **13.8 s** + **1.39 s** run (gate: 180 s) |
 | Browser | 0 console errors, 0 failed requests across landing, console, portfolio, scenarios, issuance |
 
 Evidence is committed: [`benchmarks/`](benchmarks/), [`docs/screenshots/`](docs/screenshots/),

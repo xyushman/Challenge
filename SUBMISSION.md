@@ -28,11 +28,11 @@ Verified invariants: $P_{\text{dirty}}-P_{\text{clean}}=AI$; YTM round-trip $\le
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Environment: Windows 11, Intel Core i7-13650HX (14C/20T), 23.7 GB RAM, Python 3.12.16, 20,000 seeded INR bonds (2-30y, four conventions, benchmark curve). With schedule caching enabled: single-worker p50 `280.2 us`, p95 `1.067 ms`, p99 `1.830 ms`, throughput `2,494.4 bonds/s` (`8.02 s` wall); 4-worker `ProcessPoolExecutor` p50 `219.1 us`, p95 `935.1 us`, p99 `1,543.6 us`, throughput `8,782.0 bonds/s` (`2.28 s` wall, identical checksum `2022835.674706`). Cold single-worker baseline: `1,067.9 bonds/s` (p50 `677.3 us`). The raw reports are committed under `benchmarks/` (`w1.json`, `w4.json`, cold `latest.json`). Container: clean-clone build `40.7 s` + run `1.03 s`; final no-cache rebuild `12.4 s` + run `0.96 s`, all under 180 s.
+Environment: Windows 11, Intel Core i7-13650HX (14C/20T), 23.7 GB RAM, Python 3.12.16, 20,000 seeded INR bonds (2-30y, four conventions, benchmark curve). With schedule caching enabled: single-worker p50 `280.2 us`, p95 `1.067 ms`, p99 `1.830 ms`, throughput `2,494.4 bonds/s` (`8.02 s` wall); 4-worker `ProcessPoolExecutor` p50 `219.1 us`, p95 `935.1 us`, p99 `1,543.6 us`, throughput `8,782.0 bonds/s` (`2.28 s` wall, identical checksum `2022835.674706`). Cold single-worker baseline: `1,067.9 bonds/s` (p50 `677.3 us`). The raw reports are committed under `benchmarks/` (`w1.json`, `w4.json`, cold `latest.json`). Container: clean-clone build `40.7 s` + run `1.03 s`; final no-cache rebuild `13.8 s` + run `1.39 s`, all under 180 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Pure Python with `Decimal`/`Fraction` maximizes auditability at the cost of per-bond Python object overhead. Schedule `lru_cache` accelerates repeated conventions 2.2× single-threaded and multi-process sharding scales to `7.86k bonds/s`. At 10× (200,000+ bonds) or cross-node bursts, `Decimal`-to-float conversion and IPC serialization dominate; next steps are vectorized NumPy discounting or PyO3 batch kernels plus chunked CSV/Arrow streaming.
+Pure Python with `Decimal`/`Fraction` maximizes auditability at the cost of per-bond Python object overhead. Schedule `lru_cache` accelerates repeated conventions 2.34× single-threaded and multi-process sharding scales to `8.78k bonds/s`. At 10× (200,000+ bonds) or cross-node bursts, `Decimal`-to-float conversion and IPC serialization dominate; next steps are vectorized NumPy discounting or PyO3 batch kernels plus chunked CSV/Arrow streaming.
 
 ## 8. AI Assistance Audit Log
 

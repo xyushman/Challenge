@@ -442,8 +442,8 @@ Unknown `/api/...` paths are tested to return JSON rather than HTML.
 4. run as UID 10001;
 5. default command prices the sample book and exits.
 
-Measured clean-clone build: **40.7 s**; final no-cache rebuild: **12.4 s**.
-Container run: **0.96–1.03 s**. Even the conservative clean-clone total,
+Measured clean-clone build: **40.7 s**; final no-cache rebuild: **13.8 s**.
+Container run: **1.03-1.39 s**. Even the conservative clean-clone total,
 **41.7 s**, is far below the 3-minute gate.
 
 ### Vercel (optional)

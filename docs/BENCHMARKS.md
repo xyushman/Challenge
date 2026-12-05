@@ -175,7 +175,7 @@ The hard gate is build plus run under 3 minutes. Two measurements are recorded:
 | Run | Build | Container run | Total |
 |---|---:|---:|---:|
 | Clean clone (base image and pip downloads cold) | 40.7 s | 1.03 s | 41.7 s |
-| Final `--no-cache` rebuild on the same host | 12.4 s | 0.96 s | 13.4 s |
+| Final `--no-cache` rebuild on the same host | 13.8 s | 1.39 s | 15.2 s |
 
 Even the conservative clean-clone total is a **4.3× margin** under the
 180-second limit. The image installs only hash-pinned runtime wheels, copies the

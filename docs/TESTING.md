@@ -28,7 +28,7 @@ make cov
 | Types | `mypy src index.py` | clean (`strict = true`) |
 | Frontend build | `npm --prefix frontend run build` | succeeds, deterministic hashed assets |
 | Browser console | landing, console, portfolio, scenarios, issuance | 0 errors, 0 failed requests |
-| Docker | clean-clone build + cold run; final no-cache rebuild + run | 40.7 s + 1.03 s = **41.7 s**; 12.4 s + 0.96 s = **13.4 s** |
+| Docker | clean-clone build + cold run; final no-cache rebuild + run | 40.7 s + 1.03 s = **41.7 s**; 13.8 s + 1.39 s = **15.2 s** |
 
 The CI workflow in `.github/workflows/ci.yml` repeats lint, type-check, tests,
 the 90% domain coverage gate, the timed container build/run, and the frontend
