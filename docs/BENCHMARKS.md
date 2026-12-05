@@ -61,9 +61,9 @@ background processes are not pinned or isolated, so absolute numbers are
 indicative rather than a service-level guarantee. The checksum is the stable
 part of the result.
 
-The earlier `benchmarks/latest.json` report was produced by a pre-optimisation
-build, lacked a worker count, and was not a genuine cold-cache baseline. It has
-been removed; `w1-cold.json` is the supported cold-cache measurement.
+The earlier `benchmarks/latest.json` report was produced by an older build,
+lacked a worker count, and was not a genuine cold-cache baseline. It has been
+removed; `w1-cold.json` is the supported cold-cache measurement.
 
 ---
 
@@ -170,8 +170,8 @@ The implementation choices that matter most:
 
 1. **Schedule built once per instrument.** `price_bond` constructs the schedule
    and cash-flow stream once and threads them through discounting, yield
-   solving, and risk. Rebuilding them per stage was the dominant cost in an
-   earlier version; the current single-worker rate is 4,226 bonds/s.
+   solving, and risk. Rebuilding them per stage would repeat the most expensive
+   domain work; the current single-worker rate is 4,226 bonds/s on this host.
 2. **Bounded schedule cache.** `_generate_schedule_cached` is capped at
    `maxsize=2048`. It deduplicates repeated `schedule()` calls within a bond,
    not across distinct term sheets. Measured hit rate is 5.75%.
@@ -189,6 +189,13 @@ The implementation choices that matter most:
 The cost of this choice is per-bond Python object overhead. The benchmark is
 honest about that: 4.2k bonds/s single-threaded is good for an auditable Python
 pricer, but it is not a vectorised C++ kernel.
+
+An earlier committed run on the same laptop measured 2,494 bonds/s for the
+identical 20,000-bond workload. No pricing code changed between that report and
+this one, so the gap reflects host power and thermal state rather than a code
+optimisation. Absolute throughput is therefore an indicative measurement on a
+named machine, not a portable guarantee; the checksum is the reproducible
+claim.
 
 ---
 
