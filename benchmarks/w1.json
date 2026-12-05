@@ -1,4 +1,10 @@
 {
+  "cache": {
+    "hit_rate_pct": 5.75,
+    "hits": 1149,
+    "misses": 18851,
+    "requests": 20000
+  },
   "checksum": 2022835.674706,
   "engine_version": "1.0.0",
   "environment": {
@@ -6,17 +12,18 @@
     "python": "3.12.16",
     "workers": 1
   },
-  "generated_at": "2026-12-04T17:31:09",
+  "generated_at": "2026-12-05T12:21:46",
   "latency_us": {
-    "max": 29765.6,
-    "mean": 400.594,
-    "p50": 280.2,
-    "p90": 804.8,
-    "p95": 1067.2,
-    "p99": 1829.8
+    "max": 14839.0,
+    "mean": 236.402,
+    "p50": 163.0,
+    "p90": 491.7,
+    "p95": 617.4,
+    "p99": 1053.0
   },
-  "throughput_per_s": 2494.4,
-  "wall_s": 8.0178,
+  "throughput_per_s": 4226.4,
+  "wall_s": 4.7322,
+  "warmup": 200,
   "workload": {
     "curve": "INR Benchmark",
     "instruments": 20000,

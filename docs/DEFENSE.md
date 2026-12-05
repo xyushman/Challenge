@@ -17,7 +17,7 @@ likely to ask and the answer grounded in this repository.
 > tests, Hypothesis invariants, a golden book, and an identical checksum across
 > worker counts. The full suite is 160 tests at 90% total and 95% domain
 > coverage, the container builds and runs in 41.7 seconds, and the engine prices
-> 20,000 bonds at 8,782 bonds/s on four workers.
+> 20,000 bonds at 11,345 bonds/s on eight workers (14,684 bonds/s on a 10× book).
 
 Then point to the architecture diagram and the benchmark table.
 
@@ -38,7 +38,7 @@ Then point to the architecture diagram and the benchmark table.
 | Par identity | `tests/golden/test_reference_values.py` prices a par bond at 100 on a coupon date |
 | Par bootstrap | built zero curve reprices par instruments at 100 |
 | Zero-coupon closed form | $P=F(1+y/f)^{-e}$ |
-| Determinism under parallelism | identical checksum `2022835.674706` in `benchmarks/w1.json` and `w4.json` |
+| Determinism under parallelism | `2022835.674706` at 20k and `20229148.265581` at 200k across worker counts |
 | Adapter parity | HTTP, CLI, and CSV produce the same book in `tests/integration/test_api_and_io.py` |
 | Sample-book golden | exact equality with `sample/expected.json` |
 
@@ -65,18 +65,19 @@ strategy.
 
 | Claim | Evidence |
 |---|---|
-| 20,000-bond stress workload | `benchmarks/w1.json`, `w4.json` |
+| 20,000-bond stress workload | `benchmarks/w1.json` through `w8.json` |
 | p50 / p95 / p99 reported | yes, nearest-rank over per-bond samples |
-| Throughput | 2,494.4 bonds/s single-worker, 8,782.0 bonds/s four-worker |
-| Scaling | 3.52× speedup, 87.9% parallel efficiency, ~95.5% parallel fraction by Amdahl |
-| Cold vs warm cache | 1,067.9 vs 2,494.4 bonds/s single-worker; explains schedule-cache value |
-| Deterministic parallel result | identical checksum |
+| Throughput | 4,226.4 / 6,730.4 / 9,818.9 / 11,344.8 bonds/s at 1/2/4/8 workers |
+| 10× experiment | 200,000 bonds: 9,746.1 bonds/s at 4 workers, 14,683.6 at 8 |
+| Scaling | 2.32× at 4 workers, 2.68× at 8; 58.1% and 33.6% efficiency |
+| Schedule cache | measured 5.75% warm vs 4.75% cold; throughput unchanged, so reuse is within-bond |
+| Deterministic parallel result | identical checksums at 20k and 200k across worker counts |
 | Container gate | 40.7 s build + 1.03 s run = 41.7 s total |
-| Bottleneck analysis | Python object overhead, schedule construction on first touch, IPC at scale |
+| Bottleneck analysis | Python object overhead, result serialisation, IPC at scale |
 | 10× remediation | chunked streaming, vectorised discounting, Arrow, deterministic sharding |
 
-The performance story is quantitative but not overclaimed: no eight-worker
-number, no memory benchmark, no cross-node claim.
+The performance story is quantitative but not overclaimed: no cross-node
+number, no memory benchmark, and no million-bond runtime claim.
 
 ### Pillar 4 — Technical Defense and Architectural Mastery (20%)
 
@@ -207,8 +208,9 @@ stub and supports $f\in\{1,2,4,12\}$.
 ### “Why Python? A pricing engine should be fast.”
 
 Because the scoring problem is correctness-heavy, and Python buys Hypothesis,
-strict typing, and a readable audit trail. The measured 8,782 bonds/s on four
-workers is enough for a 20,000-bond book in 2.28 s. The performance escape hatch
+strict typing, and a readable audit trail. The measured 11,345 bonds/s on eight
+workers is enough for a 20,000-bond book in 1.76 s, and a 200,000-bond book in
+13.6 s. The performance escape hatch
 is explicit: vectorise the discounting loop or move it to a compiled kernel
 without changing the domain contracts. A Rust rewrite would trade 2–3× velocity
 for a narrower test ecosystem and a harder review story.
@@ -304,19 +306,21 @@ documented in `TESTING.md` and the README scope section.
 
 ### “What happens at 10× scale?”
 
-At 200,000 bonds and 8,782 bonds/s, pricing is about 22.8 s before partitioning
-and result collection. At 1,000,000 bonds it is about 113.9 s. The bottlenecks
+At 200,000 bonds the engine measured 20.5 s on 4 workers and 13.6 s on 8
+(9,746 and 14,684 bonds/s). Projecting the same rates, 1,000,000 bonds is about
+102.6 s on 4 workers or 68.1 s on 8. Those projections assume the book fits in
+memory and result collection does not dominate. The bottlenecks
 become process-pool serialisation, memory for result objects, and schedule-cache
 pressure. The remediation is chunked streaming, vectorised discounting, Arrow
 for large inputs, deterministic sharding by ISIN hash, and cross-node workers.
-The current implementation is not claimed to be a million-bond service.
+The current implementation is not claimed as a million-bond service.
 
 ### “Why is the container so fast?”
 
 Because the runtime image copies a committed Vite bundle and installs only
 hash-pinned Python wheels. There is no Node stage, no compiler stage, and no
 network at runtime. The base image is digest-pinned. Measured clean-clone build
-40.7 s and run 1.03 s; a final no-cache rebuild took 13.8 s plus 1.39 s run.
+40.7 s and run 1.03 s; repeat no-cache rebuilds took 13.8-25.1 s plus 1.14-1.39 s run.
 
 ### “What about security?”
 
@@ -394,7 +398,7 @@ pretending a one-line flag is enough.
 Do not claim:
 
 - QuantLib parity; the project uses closed forms instead.
-- Eight-worker or cross-node scaling; only one and four workers are measured.
+- Cross-node scaling; only single-host 1/2/4/8-worker runs are measured.
 - Production readiness for a million-bond book; the remediation is described,
   not implemented.
 - Live market data; the curve and book are illustrative INR data.

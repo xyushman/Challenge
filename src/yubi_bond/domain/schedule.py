@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
+from typing import NamedTuple
 
 from .calendar import Calendar, add_months, is_last_day_of_month
 from .errors import ValidationError
@@ -190,3 +191,18 @@ def _validate(periods: Sequence[CouponPeriod], issue: date, maturity: date) -> N
 def coupon_count(issue: date, maturity: date, frequency: Frequency | int) -> int:
     freq = Frequency(int(frequency))
     return max(1, round(_month_span(issue, maturity) / freq.months))
+
+
+class ScheduleCacheInfo(NamedTuple):
+    """Snapshot of the bounded schedule cache counters."""
+
+    hits: int
+    misses: int
+    maxsize: int | None
+    currsize: int
+
+
+def schedule_cache_info() -> ScheduleCacheInfo:
+    """Return the public schedule-cache counters used by the benchmark harness."""
+    info = _generate_schedule_cached.cache_info()
+    return ScheduleCacheInfo(info.hits, info.misses, info.maxsize, info.currsize)

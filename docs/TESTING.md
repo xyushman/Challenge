@@ -28,7 +28,7 @@ make cov
 | Types | `mypy src index.py` | clean (`strict = true`) |
 | Frontend build | `npm --prefix frontend run build` | succeeds, deterministic hashed assets |
 | Browser console | landing, console, portfolio, scenarios, issuance | 0 errors, 0 failed requests |
-| Docker | clean-clone build + cold run; final no-cache rebuild + run | 40.7 s + 1.03 s = **41.7 s**; 13.8 s + 1.39 s = **15.2 s** |
+| Docker | clean-clone build + cold run; final no-cache rebuild + run | 40.7 s + 1.03 s = **41.7 s**; 13.8-25.1 s + 1.14-1.39 s = **15.0-26.5 s** |
 
 The CI workflow in `.github/workflows/ci.yml` repeats lint, type-check, tests,
 the 90% domain coverage gate, the timed container build/run, and the frontend
@@ -234,17 +234,18 @@ recorded as AI Incident 4 in [`ai-log.md`](ai-log.md).
 
 ## 8. Determinism checks
 
-The benchmark harness prices the same 20,000-instrument book sequentially and
-with four worker processes. Both runs produce:
+The benchmark harness prices the same 20,000-instrument book at 1, 2, 4, and 8
+workers. All four runs produce:
 
 ```
 checksum = 2022835.674706
 ```
 
-The checksum is a sum of dirty prices computed in a fixed order. Identical
-checksums mean worker count, process boundaries, and scheduling do not affect
-the result. The frontend production build is also deterministic: rebuilding
-from unchanged source produces the same hashed asset names.
+A 200,000-instrument run at 4 and 8 workers produces `20229148.265581` in both
+cases. The checksum is a sum of dirty prices computed in a fixed order.
+Identical checksums mean worker count, process boundaries, and scheduling do not
+affect the result. The frontend production build is also deterministic:
+rebuilding from unchanged source produces the same hashed asset names.
 
 `generated_at` is the only non-reproducible field in CLI and benchmark JSON. It
 is outside the priced payload and is excluded from golden comparisons.

@@ -23,6 +23,7 @@ from ..app.synthetic import generate_book
 from ..config import settings
 from ..domain.errors import YubiBondError
 from ..domain.pricing import price_bond
+from ..domain.schedule import schedule_cache_info
 from .io_csv import load_bonds, load_curve, parse_date, write_json
 
 
@@ -51,6 +52,12 @@ def _build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--seed", type=int, default=20261203)
     bench.add_argument("--settlement", default="2026-12-05")
     bench.add_argument("--workers", type=int, default=1)
+    bench.add_argument(
+        "--warmup",
+        type=int,
+        default=200,
+        help="instruments priced before timing to warm the schedule cache",
+    )
     bench.add_argument("--out", default="benchmarks/results/latest.json")
 
     validate = sub.add_parser("validate", help="validate an input book and curve")
@@ -131,9 +138,11 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     bonds = generate_book(args.count, seed=args.seed, as_of=settlement)
     workers = max(1, int(args.workers))
 
-    for bond in bonds[:200]:  # warm up caches and the interpreter
+    warmup = max(0, min(int(args.warmup), len(bonds)))
+    for bond in bonds[:warmup]:  # warm the interpreter and the schedule cache
         price_bond(bond, settlement, curve=curve)
 
+    cache_before = schedule_cache_info()
     timings: list[float] = []
     wall_start = time.perf_counter()
     total_value = 0.0
@@ -147,6 +156,21 @@ def _cmd_bench(args: argparse.Namespace) -> int:
                 timings.extend(chunk_timings)
                 total_value += chunk_total
     wall = time.perf_counter() - wall_start
+    cache_after = schedule_cache_info()
+
+    cache_report: dict[str, Any] | None
+    if workers == 1:
+        hits = cache_after.hits - cache_before.hits
+        misses = cache_after.misses - cache_before.misses
+        requests = hits + misses
+        cache_report = {
+            "hits": hits,
+            "misses": misses,
+            "requests": requests,
+            "hit_rate_pct": round(100.0 * hits / requests, 2) if requests else 0.0,
+        }
+    else:
+        cache_report = None
 
     report: dict[str, Any] = {
         "engine_version": __version__,
@@ -161,6 +185,8 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             "settlement": settlement.isoformat(),
             "curve": curve.label,
         },
+        "warmup": warmup,
+        "cache": cache_report,
         "latency_us": {
             "p50": round(_percentile(timings, 0.50), 3),
             "p90": round(_percentile(timings, 0.90), 3),

@@ -387,15 +387,17 @@ pricer never imports elasticity.
 
 ## 7. Determinism, caching, and concurrency
 
-- **Schedule cache.** `TermSheet.schedule()` is cached with
-  `lru_cache(maxsize=2048)` on an immutable key. The cache is bounded and
-  process-local; it cannot change a result.
+- **Schedule cache.** Schedule construction is cached with
+  `lru_cache(maxsize=2048)` on an immutable key, so the repeated
+  `TermSheet.schedule()` calls inside one valuation share one result. The cache
+  is bounded and process-local; it cannot change a result.
 - **Deterministic synthetic book.** `generate_book(count, seed=20261203)`
   uses `random.Random(seed)` and a fixed issuer/convention cycle. The benchmark
   workload is reproducible across commits.
 - **Worker parity.** The benchmark shards the same synthetic book across a
-  `ProcessPoolExecutor`. Sequential and four-worker runs produce the identical
-  checksum `2022835.674706`. No result depends on worker order.
+  `ProcessPoolExecutor`. Runs at 1, 2, 4, and 8 workers produce the identical
+  20,000-bond checksum `2022835.674706`; 4 and 8 workers produce
+  `20229148.265581` on the 200,000-bond book. No result depends on worker order.
 - **Stateless HTTP.** The service holds no mutable pricing state. The
   `/api/health` counter is per process and is documented as such; it is not a
   correctness signal.
@@ -442,8 +444,8 @@ Unknown `/api/...` paths are tested to return JSON rather than HTML.
 4. run as UID 10001;
 5. default command prices the sample book and exits.
 
-Measured clean-clone build: **40.7 s**; final no-cache rebuild: **13.8 s**.
-Container run: **1.03-1.39 s**. Even the conservative clean-clone total,
+Measured clean-clone build: **40.7 s**; repeated no-cache rebuilds:
+**13.8-25.1 s**. Container run: **1.03-1.39 s**. Even the conservative clean-clone total,
 **41.7 s**, is far below the 3-minute gate.
 
 ### Vercel (optional)
@@ -487,7 +489,7 @@ to the pricing loop.
 | Layers point inward | module imports; `domain/` has no FastAPI, pathlib, or settings import |
 | 160 tests pass | `tests/` suite output in [`TESTING.md`](TESTING.md) |
 | 90% total / 95% domain coverage | `pytest --cov`, CI gate `--fail-under=90` on `domain/*` |
-| Deterministic across workers | identical checksum in `benchmarks/w1.json` and `w4.json` |
+| Deterministic across workers | identical checksum across 1/2/4/8 workers (20k) and 4/8 workers (200k) in `benchmarks/` |
 | Sub-3-minute container | Docker build/run timings in [`BENCHMARKS.md`](BENCHMARKS.md) |
 | Screenshots are live | `docs/screenshots/`, captured from the running API |
 | No console/network errors | browser checks recorded in [`TESTING.md`](TESTING.md) |

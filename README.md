@@ -22,10 +22,11 @@ Open <http://localhost:8000> for the console and
 |---|---|
 | Test suite | **160 passed**; **90%** total coverage, **95%** domain coverage |
 | Static gates | `ruff check`, `ruff format --check`, `mypy --strict` all clean |
-| Throughput | **2,494.4 bonds/s** on 1 worker; **8,782.0 bonds/s** on 4 workers (20,000-bond stress book) |
-| Tail latency | 1 worker p50 **280.2 µs**, p99 **1,829.8 µs**; 4 workers p50 **219.1 µs**, p99 **1,543.6 µs** |
-| Determinism | identical checksum `2022835.674706` across sequential and 4-worker runs |
-| Container | clean-clone **40.7 s** build + **1.03 s** run = **41.7 s**; final no-cache rebuild **13.8 s** + **1.39 s** run (gate: 180 s) |
+| Throughput | **4,226.4 / 6,730.4 / 9,818.9 / 11,344.8 bonds/s** at 1/2/4/8 workers (20,000-bond book); **14,683.6 bonds/s** at 8 workers on a 200,000-bond 10× book |
+| Tail latency | 1 worker p50 **163.0 µs**, p99 **1,053.0 µs**; 8 workers p50 **271.0 µs**, p99 **1,969.4 µs** |
+| Schedule cache | **5.75%** hit rate warm vs **4.75%** cold; throughput unchanged, so reuse is within-bond |
+| Determinism | identical checksum `2022835.674706` for 1/2/4/8 workers at 20k; `20229148.265581` for 4/8 workers at 200k |
+| Container | clean-clone **40.7 s** build + **1.03 s** run = **41.7 s**; repeat no-cache rebuilds **13.8-25.1 s** + **1.14-1.39 s** run (gate: 180 s) |
 | Browser | 0 console errors, 0 failed requests across landing, console, portfolio, scenarios, issuance |
 
 Evidence is committed: [`benchmarks/`](benchmarks/), [`docs/screenshots/`](docs/screenshots/),
@@ -325,7 +326,7 @@ Everything a reviewer needs is in the repository:
 | `docs/diagrams/architecture.svg` | system architecture image |
 | `docs/diagrams/pricing-pipeline.svg` | pricing pipeline and invariant gates |
 | `docs/screenshots/*.png` | landing, console, portfolio, scenarios, issuance in light and dark |
-| `benchmarks/w1.json`, `w4.json`, `latest.json` | committed performance evidence |
+| `benchmarks/w1.json` … `w8.json`, `w1-cold.json`, `w4-10x.json`, `w8-10x.json` | committed performance evidence |
 | `sample/expected.json` | golden book output at settlement `2026-12-05` |
 
 ## Repository layout

@@ -1,0 +1,32 @@
+{
+  "cache": {
+    "hit_rate_pct": 4.75,
+    "hits": 950,
+    "misses": 19050,
+    "requests": 20000
+  },
+  "checksum": 2022835.674706,
+  "engine_version": "1.0.0",
+  "environment": {
+    "platform": "win32",
+    "python": "3.12.16",
+    "workers": 1
+  },
+  "generated_at": "2026-12-05T12:21:51",
+  "latency_us": {
+    "max": 15130.1,
+    "mean": 236.329,
+    "p50": 162.4,
+    "p90": 489.0,
+    "p95": 616.5,
+    "p99": 1062.5
+  },
+  "throughput_per_s": 4227.6,
+  "wall_s": 4.7308,
+  "warmup": 0,
+  "workload": {
+    "curve": "INR Benchmark",
+    "instruments": 20000,
+    "settlement": "2026-12-05"
+  }
+}

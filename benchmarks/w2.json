@@ -1,0 +1,27 @@
+{
+  "cache": null,
+  "checksum": 2022835.674706,
+  "engine_version": "1.0.0",
+  "environment": {
+    "platform": "win32",
+    "python": "3.12.16",
+    "workers": 2
+  },
+  "generated_at": "2026-12-05T12:21:55",
+  "latency_us": {
+    "max": 10924.7,
+    "mean": 253.638,
+    "p50": 173.0,
+    "p90": 522.5,
+    "p95": 676.0,
+    "p99": 1177.5
+  },
+  "throughput_per_s": 6730.4,
+  "wall_s": 2.9716,
+  "warmup": 200,
+  "workload": {
+    "curve": "INR Benchmark",
+    "instruments": 20000,
+    "settlement": "2026-12-05"
+  }
+}
